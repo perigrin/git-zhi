@@ -112,7 +112,7 @@ Second block body.
 	if !strings.Contains(output, "Split") {
 		t.Fatalf("expected 'Split' in output, got: %s", output)
 	}
-	if !strings.Contains(output, origUUID[:8]) {
+	if !strings.Contains(output, issue.Short(origUUID)) {
 		t.Fatalf("expected original UUID prefix in output, got: %s", output)
 	}
 

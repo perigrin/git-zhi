@@ -89,7 +89,7 @@ func TestIssueEdit_Start(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Parse basic sub declarations")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	stdout, _, err := run("issue", "edit", "--state", "start", prefix)
 	if err != nil {
@@ -139,7 +139,7 @@ func TestIssueEdit_PauseAndResume(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Implement parser")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Start the issue
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -221,7 +221,7 @@ func TestIssueEdit_Done(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Complete the implementation")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Start first
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -269,7 +269,7 @@ func TestIssueEdit_Cancel(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Cancelled feature")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	stdout, _, err := run("issue", "edit", "--state", "cancel", prefix)
 	if err != nil {
@@ -306,7 +306,7 @@ func TestIssueEdit_InvalidTransition(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Already started")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Start it first
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -327,7 +327,7 @@ func TestIssueEdit_JsonOutput(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "JSON state test")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	stdout, _, err := run("issue", "edit", "--format", "json", "--state", "start", prefix)
 	if err != nil {
@@ -353,7 +353,7 @@ func TestIssueEdit_CancelFromInProgress(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Cancelled in-progress feature")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Start the issue so a session is open.
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -402,7 +402,7 @@ func TestIssueEdit_Start_SetsStartedAt(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Timestamp start test")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	before := time.Now().Add(-time.Second)
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -433,7 +433,7 @@ func TestIssueEdit_Pause_SetsEndedAt(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Timestamp pause test")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)
@@ -464,7 +464,7 @@ func TestIssueEdit_Done_SetsEndedAt(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Timestamp done test")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)
@@ -495,7 +495,7 @@ func TestIssueEdit_Cancel_SetsEndedAt(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Timestamp cancel test")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)
@@ -529,7 +529,7 @@ func TestIssueEdit_DoubleResume(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Double resume attempt")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Start the issue — this opens a session.
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -550,7 +550,7 @@ func TestIssueEdit_Done_RecordsObservedPaths(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Feature with observed paths")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Start the issue.
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -590,7 +590,7 @@ func TestIssueEdit_Done_MultiSession_ObservedPaths(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Multi-session observed paths")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Session 1: start → make commits → pause.
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -667,7 +667,7 @@ func TestIssueEdit_Done_NoSession_ObservedPathsEmpty(t *testing.T) {
 		t.Fatalf("WriteEntity: %v", err)
 	}
 
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 	// Use --force because the zero-commit guard would otherwise reject this
 	// transition (no sessions means no commits recorded).
 	if _, _, err := run("issue", "edit", "--state", "done", "--force", prefix); err != nil {
@@ -746,7 +746,7 @@ func TestStartRecordsTransition(t *testing.T) {
 	app, run := setupEditTestWithAuthor(t, "alice", "alice@example.com")
 
 	uuidStr := createEditTestIssue(t, app, "Transition start test")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	before := time.Now().Add(-time.Second)
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -784,7 +784,7 @@ func TestDoneRecordsTransition(t *testing.T) {
 	app, run := setupEditTestWithAuthor(t, "bob", "bob@example.com")
 
 	uuidStr := createEditTestIssue(t, app, "Transition done test")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Start it first (required by state machine).
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -825,7 +825,7 @@ func TestIssueEdit_Done_ZeroCommits_Rejected(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Zero commit done attempt")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Start the issue but make no commits.
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -859,7 +859,7 @@ func TestIssueEdit_Done_ZeroCommits_ForceOverride(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Force done with zero commits")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Start the issue but make no commits.
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -892,7 +892,7 @@ func TestIssueEdit_Cancel_ZeroCommits_Unaffected(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Cancel with zero commits")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Start the issue but make no commits.
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -937,7 +937,7 @@ func TestIssueEdit_Done_AutoVerify_AllPass(t *testing.T) {
 		t.Fatalf("WriteEntity: %v", err)
 	}
 
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Start and make a commit so the guard passes.
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -981,7 +981,7 @@ func TestIssueEdit_Done_AutoVerify_PartialFail(t *testing.T) {
 		t.Fatalf("WriteEntity: %v", err)
 	}
 
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)
@@ -1013,7 +1013,7 @@ func TestIssueEdit_Done_AutoVerify_NoACs(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Issue without ACs")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)
@@ -1037,7 +1037,7 @@ func TestReopenRecordsTransition(t *testing.T) {
 	app, run := setupEditTestWithAuthor(t, "carol", "carol@example.com")
 
 	uuidStr := createEditTestIssue(t, app, "Transition reopen test")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Bring the issue to done before reopening.
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {

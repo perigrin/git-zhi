@@ -382,7 +382,7 @@ func runMilestoneComplete(app *App, ms *milestone.Milestone, w io.Writer, verify
 			continue
 		}
 		if iss.State != issue.StateDone && iss.State != issue.StateCancelled {
-			blocking = append(blocking, fmt.Sprintf("  %s  %s (%s)", iss.ID.String()[:8], iss.Title, iss.State))
+			blocking = append(blocking, fmt.Sprintf("  %s  %s (%s)", issue.ShortID(iss.ID), iss.Title, iss.State))
 		}
 	}
 	if len(blocking) > 0 {

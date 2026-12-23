@@ -87,7 +87,7 @@ func TestIssueShow_ByUUIDPrefix(t *testing.T) {
 
 	id := createTestIssue(t, app, "Fix the parser", issue.StatePending, "Parser is broken.")
 
-	prefix := id.String()[:8]
+	prefix := issue.ShortID(id)
 	stdout, err := run("issue", "show", prefix)
 	if err != nil {
 		t.Fatalf("issue show failed: %v", err)
@@ -136,7 +136,7 @@ func TestIssueShow_JsonOutput(t *testing.T) {
 `
 	id := createTestIssue(t, app, "Implement feature X", issue.StatePending, body)
 
-	prefix := id.String()[:8]
+	prefix := issue.ShortID(id)
 	stdout, err := run("issue", "show", "--format", "json", prefix)
 	if err != nil {
 		t.Fatalf("issue show --format json failed: %v", err)
@@ -209,7 +209,7 @@ func TestIssueShow_JsonOutput_ACSubsections(t *testing.T) {
 `
 	id := createTestIssue(t, app, "AC subsections test", issue.StatePending, body)
 
-	prefix := id.String()[:8]
+	prefix := issue.ShortID(id)
 	stdout, err := run("issue", "show", "--format", "json", prefix)
 	if err != nil {
 		t.Fatalf("issue show --format json failed: %v", err)
@@ -296,7 +296,7 @@ func TestIssueShowIncludesMilestoneContext(t *testing.T) {
 
 	id := createTestIssue(t, app, "Parse tokens", issue.StatePending, "Parse all the tokens.")
 
-	prefix := id.String()[:8]
+	prefix := issue.ShortID(id)
 	stdout, err := run("issue", "show", "--format", "json", prefix)
 	if err != nil {
 		t.Fatalf("issue show --format json failed: %v", err)
@@ -327,7 +327,7 @@ func TestIssueShowMilestoneContext_NoMilestone(t *testing.T) {
 	// so LoadMilestone will fail and milestone_context should be empty string.
 	id := createTestIssue(t, app, "Orphan issue", issue.StatePending, "No milestone exists.")
 
-	prefix := id.String()[:8]
+	prefix := issue.ShortID(id)
 	stdout, err := run("issue", "show", "--format", "json", prefix)
 	if err != nil {
 		t.Fatalf("issue show --format json failed: %v", err)

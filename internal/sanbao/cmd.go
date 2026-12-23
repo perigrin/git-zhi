@@ -5,6 +5,7 @@ package sanbao
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/perigrin/git-zhi/internal/issue"
 	"sort"
 	"strings"
 	"time"
@@ -183,10 +184,7 @@ func renderHuman(cmd *cobra.Command, rpt *report.Report, domain string) error {
 		fmt.Fprintf(w, "Signals:\n")
 		for _, issID := range rpt.Sentiment.Anomalies {
 			// Truncate UUID to 8 chars for display, matching the rest of the CLI.
-			short := issID
-			if len(short) >= 8 {
-				short = short[:8]
-			}
+			short := issue.Short(issID)
 			fmt.Fprintf(w, "  ! %s sustained negative sentiment\n", short)
 		}
 		fmt.Fprintf(w, "  Milestone mean sentiment: %.2f\n", rpt.Sentiment.MeanSentiment)

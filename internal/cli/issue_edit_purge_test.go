@@ -108,7 +108,7 @@ func TestIssueEdit_Purge(t *testing.T) {
 	if !strings.Contains(output, "Purged") {
 		t.Fatalf("expected 'Purged' in output, got: %s", output)
 	}
-	if !strings.Contains(output, idB.String()[:8]) {
+	if !strings.Contains(output, issue.ShortID(idB)) {
 		t.Fatalf("expected purged UUID prefix in output, got: %s", output)
 	}
 
@@ -218,13 +218,13 @@ func TestIssueEdit_Purge_DependencyWarning(t *testing.T) {
 	}
 
 	// Should mention the upstream issue.
-	if !strings.Contains(output, idA.String()[:8]) {
-		t.Errorf("expected upstream UUID prefix %s in output, got: %q", idA.String()[:8], output)
+	if !strings.Contains(output, issue.ShortID(idA)) {
+		t.Errorf("expected upstream UUID prefix %s in output, got: %q", issue.ShortID(idA), output)
 	}
 
 	// Should mention the downstream issue.
-	if !strings.Contains(output, idC.String()[:8]) {
-		t.Errorf("expected downstream UUID prefix %s in output, got: %q", idC.String()[:8], output)
+	if !strings.Contains(output, issue.ShortID(idC)) {
+		t.Errorf("expected downstream UUID prefix %s in output, got: %q", issue.ShortID(idC), output)
 	}
 
 	// "Dependency cleanup:" must appear before "Purged".

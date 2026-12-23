@@ -79,10 +79,10 @@ func TestIssueEdit_Merge(t *testing.T) {
 	if !strings.Contains(output, "Merged") {
 		t.Fatalf("expected 'Merged' in output, got: %s", output)
 	}
-	if !strings.Contains(output, id2.String()[:8]) {
+	if !strings.Contains(output, issue.ShortID(id2)) {
 		t.Fatalf("expected merged UUID prefix in output, got: %s", output)
 	}
-	if !strings.Contains(output, id1.String()[:8]) {
+	if !strings.Contains(output, issue.ShortID(id1)) {
 		t.Fatalf("expected target UUID prefix in output, got: %s", output)
 	}
 

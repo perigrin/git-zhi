@@ -373,7 +373,7 @@ func showMilestoneHuman(cmd *cobra.Command, ms *milestone.Milestone, issues []*i
 				icon = "?"
 			}
 			fmt.Fprintf(w, "  %s  %-40s %s %s\n",
-				iss.ID.String()[:8],
+				issue.ShortID(iss.ID),
 				iss.Title,
 				icon,
 				string(iss.State),

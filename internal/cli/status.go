@@ -113,12 +113,12 @@ func printStatusText(cmd *cobra.Command, head *issue.Issue, headErr error, app *
 		fmt.Fprintf(w, "Ready: %d issues unblocked\n", readyCount)
 		ready := g.ReadySet()
 		if len(ready) > 0 {
-			fmt.Fprintf(w, "Next:  %s %q\n", ready[0].ID.String()[:8], ready[0].Title)
+			fmt.Fprintf(w, "Next:  %s %q\n", issue.ShortID(ready[0].ID), ready[0].Title)
 		}
 		return nil
 	}
 
-	fmt.Fprintf(w, "On issue %s %q\n", head.ID.String()[:8], head.Title)
+	fmt.Fprintf(w, "On issue %s %q\n", issue.ShortID(head.ID), head.Title)
 	fmt.Fprintf(w, "  State:     %s\n", head.State)
 	fmt.Fprintf(w, "  Milestone: %s\n", head.Milestone)
 

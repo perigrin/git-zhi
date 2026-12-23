@@ -301,7 +301,7 @@ func runSyncPull(cmd *cobra.Command, snapDirFlag, jiraURLOverride string) error 
 	// Surface conflicts to stderr so the user knows to resolve them.
 	for _, c := range result.Conflicts {
 		fmt.Fprintf(cmd.ErrOrStderr(), "conflict: %s field %s: zhi=%q tracker=%q (run 'git zhi jira resolve %s')\n",
-			c.IssueID[:8], c.Field, c.ZhiValue, c.TrackerValue, c.TrackerKey)
+			issue.Short(c.IssueID), c.Field, c.ZhiValue, c.TrackerValue, c.TrackerKey)
 	}
 
 	return nil
@@ -366,7 +366,7 @@ func runSyncDryRun(cmd *cobra.Command, snapDirFlag, jiraURLOverride string) erro
 	for _, iss := range issues {
 		if iss.TrackerID != "" && strings.HasPrefix(iss.TrackerID, "jira:") {
 			key := strings.TrimPrefix(iss.TrackerID, "jira:")
-			fmt.Fprintf(cmd.OutOrStdout(), "  %s ← %s\n", iss.ID.String()[:8], key)
+			fmt.Fprintf(cmd.OutOrStdout(), "  %s ← %s\n", issue.ShortID(iss.ID), key)
 			trackerCount++
 		}
 	}

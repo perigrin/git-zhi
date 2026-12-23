@@ -18,7 +18,7 @@ import (
 func TestIssueEditBody_StdinReplace(t *testing.T) {
 	app, _ := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Issue with body to replace")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	newBody := "Updated acceptance criteria\n\n- [ ] New criterion"
 	_, _, err := runWithStdin(app, newBody, "issue", "edit", prefix, "--body", "-")
@@ -47,7 +47,7 @@ func TestIssueEditBody_StdinReplace(t *testing.T) {
 func TestIssueEditBody_CombinedWithState(t *testing.T) {
 	app, _ := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Issue for combined edit")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	newBody := "New body after state change"
 	_, _, err := runWithStdin(app, newBody, "issue", "edit", prefix, "--body", "-", "--state", "start")
@@ -75,7 +75,7 @@ func TestIssueEditBody_CombinedWithState(t *testing.T) {
 func TestIssueEditBody_YAMLLikeContent(t *testing.T) {
 	app, _ := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Issue with tricky body")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Body contains YAML frontmatter markers — should be stored as body, not parsed
 	newBody := "---\ntitle: \"This is NOT a new issue\"\n---\n\nJust some markdown with dashes."
@@ -113,7 +113,7 @@ func TestIssueEditBody_EmptyStdin(t *testing.T) {
 	iss, _ := issue.Parse(content)
 	originalBody := iss.Body
 
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 	// Empty stdin triggers the editor path. Set GIT_EDITOR to a no-op so
 	// the test doesn't hang waiting for a TTY (e.g., vi in CI).
 	t.Setenv("GIT_EDITOR", "true")
@@ -137,7 +137,7 @@ func TestIssueEditBody_EditorIntegration(t *testing.T) {
 	id := createEditTestIssue(t, app, "Editor test issue")
 	ref := issue.RefPrefix + id
 	// Set an initial body via stdin sentinel
-	_, _, err := runWithStdin(app, "Original body content", "issue", "edit", id[:8], "--body", "-")
+	_, _, err := runWithStdin(app, "Original body content", "issue", "edit", issue.Short(id), "--body", "-")
 	if err != nil {
 		t.Fatalf("setup body failed: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestIssueEditBody_EditorIntegration(t *testing.T) {
 	cmd.SetErr(stderr)
 	// Empty value triggers editor path
 	cmd.SetIn(strings.NewReader(""))
-	cmd.SetArgs([]string{"issue", "edit", id[:8], "--body", ""})
+	cmd.SetArgs([]string{"issue", "edit", issue.Short(id), "--body", ""})
 	cmd.SetContext(cli.WithApp(context.Background(), app))
 	t.Setenv("GIT_EDITOR", editorScript)
 	err = cmd.Execute()
@@ -189,7 +189,7 @@ func TestIssueEditBody_EditorNonZeroExit(t *testing.T) {
 	id := createEditTestIssue(t, app, "Editor abort test")
 
 	// Set an initial body
-	_, _, err := runWithStdin(app, "Should not change", "issue", "edit", id[:8], "--body", "-")
+	_, _, err := runWithStdin(app, "Should not change", "issue", "edit", issue.Short(id), "--body", "-")
 	if err != nil {
 		t.Fatalf("setup body failed: %v", err)
 	}
@@ -206,7 +206,7 @@ func TestIssueEditBody_EditorNonZeroExit(t *testing.T) {
 	cmd.SetOut(stdout)
 	cmd.SetErr(stderr)
 	cmd.SetIn(strings.NewReader(""))
-	cmd.SetArgs([]string{"issue", "edit", id[:8], "--body", ""})
+	cmd.SetArgs([]string{"issue", "edit", issue.Short(id), "--body", ""})
 	cmd.SetContext(cli.WithApp(context.Background(), app))
 	t.Setenv("GIT_EDITOR", editorScript)
 	err = cmd.Execute()
@@ -226,7 +226,7 @@ func TestIssueEditBody_EditorNonZeroExit(t *testing.T) {
 func TestIssueEditBody_InlineValue(t *testing.T) {
 	app, _ := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Issue for inline body")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	_, _, err := runWithStdin(app, "", "issue", "edit", prefix, "--body", "Line one.\n\nLine two.")
 	if err != nil {
@@ -254,7 +254,7 @@ func TestIssueEditBody_InlineValue(t *testing.T) {
 func TestIssueEditBody_SingleToken(t *testing.T) {
 	app, _ := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Issue for single token body")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	_, _, err := runWithStdin(app, "", "issue", "edit", prefix, "--body", "single token")
 	if err != nil {
@@ -279,7 +279,7 @@ func TestIssueEditBody_SingleToken(t *testing.T) {
 func TestIssueEditBody_StdinSentinel(t *testing.T) {
 	app, _ := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Issue for stdin sentinel")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	_, _, err := runWithStdin(app, "piped content", "issue", "edit", prefix, "--body", "-")
 	if err != nil {
@@ -305,7 +305,7 @@ func TestIssueEditBody_StdinSentinel(t *testing.T) {
 func TestIssueEditBody_InlineVsStdinPrecedence(t *testing.T) {
 	app, _ := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Issue for precedence test")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Inline value + stdin content: inline should win
 	_, _, err := runWithStdin(app, "stdin content (should be ignored)", "issue", "edit", prefix, "--body", "inline wins")

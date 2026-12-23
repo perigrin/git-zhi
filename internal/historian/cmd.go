@@ -354,10 +354,7 @@ func appendIfMissing(labels []string, label string) []string {
 func printDryRun(cmd *cobra.Command, issues []*issue.Issue) error {
 	fmt.Fprintf(cmd.OutOrStdout(), "[dry-run] would create %d issue(s):\n", len(issues))
 	for _, iss := range issues {
-		shortID := iss.ID.String()
-		if len(shortID) >= 8 {
-			shortID = shortID[:8]
-		}
+		shortID := issue.Short(iss.ID.String())
 		fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s  (confidence=%.2f source=%s)\n",
 			shortID, iss.Title, iss.Confidence, iss.Source)
 	}

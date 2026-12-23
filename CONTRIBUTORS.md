@@ -228,8 +228,12 @@ should ever read an actor to decide what a worker is permitted to do.
 
 ### Issue Identity
 
-UUIDv7 — time-ordered, globally unique. Displayed truncated (8 chars).
-Resolvable by UUID prefix, tag name, or unambiguous title substring.
+UUIDv7 — time-ordered, globally unique. Displayed as its last 8 hex digits
+(`issue.ShortID`), which are random; the leading digits are a timestamp and
+are shared by every issue created within about 65 seconds. Resolvable by UUID
+prefix, by a suffix of at least 8 hex digits (so a displayed short ID
+resolves), by tag name, or by unambiguous title substring. Use `issue.ShortID`
+for display rather than slicing the string.
 
 ### Subcommand Discovery
 

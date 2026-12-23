@@ -57,12 +57,15 @@ func escapeMermaid(s string) string {
 	return s
 }
 
-// shortID returns the first 8 characters of an issue ID, the display form
-// used in node labels. It is not unique — a UUIDv7's leading 8 hex characters
-// are the top 32 bits of its 48-bit millisecond timestamp, so they change only
-// about once a minute — and must never be used as a node identifier.
+// shortID returns the display form used in node labels, the same one the rest
+// of the CLI prints: the last 8 hex digits of a UUID, which are random in a
+// UUIDv7. It is a label, not a node identifier. Kept local so mermaid stays a
+// pure formatter with no dependency on the issue package.
 func shortID(id string) string {
-	if len(id) >= 8 {
+	if len(id) == 36 {
+		return id[28:]
+	}
+	if len(id) > 8 {
 		return id[:8]
 	}
 	return id

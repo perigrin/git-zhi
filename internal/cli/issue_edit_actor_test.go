@@ -17,11 +17,11 @@ func lastActor(t *testing.T, app interface{}, all []*issue.Issue, uuidStr string
 			continue
 		}
 		if len(iss.Transitions) == 0 {
-			t.Fatalf("issue %s has no transitions", uuidStr[:8])
+			t.Fatalf("issue %s has no transitions", issue.Short(uuidStr))
 		}
 		return iss.Transitions[len(iss.Transitions)-1].Actor
 	}
-	t.Fatalf("issue %s not found", uuidStr[:8])
+	t.Fatalf("issue %s not found", issue.Short(uuidStr))
 	return ""
 }
 

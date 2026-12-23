@@ -16,7 +16,7 @@ func TestInProgressJSON_ShowAfterStart(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Start then show JSON")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)
@@ -47,7 +47,7 @@ func TestInProgressJSON_ListAfterStart(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Start then list JSON")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)
@@ -82,7 +82,7 @@ func TestInProgressJSON_StatusJSON(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Start then status JSON")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)
@@ -113,7 +113,7 @@ func TestInProgressJSON_StatusText(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Status text in-progress check")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)
@@ -142,7 +142,7 @@ func TestInProgressJSON_PendingNeverLeaks(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Pending should not leak in-progress")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Do NOT start the issue — it should stay pending.
 	stdout, _, err := run("issue", "show", "--format", "json", prefix)
@@ -174,7 +174,7 @@ func TestInProgressJSON_StartPauseResumeRoundTrip(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Start pause resume round trip")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Step 1: start → in-progress.
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
