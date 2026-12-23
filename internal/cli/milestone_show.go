@@ -275,6 +275,9 @@ func runMilestoneShow(cmd *cobra.Command, args []string) error {
 	workerCap := computeWorkerCapacity(msIssues)
 
 	format, _ := cmd.Root().PersistentFlags().GetString("format")
+	if format == "markdown" {
+		return writeMilestoneMarkdown(cmd.OutOrStdout(), ms, msIssues)
+	}
 	if format == "json" {
 		out := &milestoneShowJSON{
 			Milestone:      ms,

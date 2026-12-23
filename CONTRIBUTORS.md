@@ -166,6 +166,7 @@ Notable flags:
 - `issue list --assigned <worker>` — filter by assignment
 - `milestone show --workers N` — include parallelization forecast up to N workers
 - `milestone show --label <name>` — filter milestone issues by label
+- `milestone show --format markdown` — the milestone and its issues as one document, issues in dependency order, each section the stored frontmatter and body under a `<!-- zhi:issue <id> -->` marker so it parses back with `issue.Parse`
 - `milestone edit --resolve` — run the milestone's resolution command
 - `milestone prune --dry-run` — report which empty, unauthored milestones would be removed
 - `milestone edit --state complete` — run quality gates and mark milestone completed

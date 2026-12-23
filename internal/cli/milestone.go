@@ -53,8 +53,15 @@ func newMilestoneShowCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "show [name]",
 		Short: "Show milestone detail with issues and progress",
-		Args:  cobra.MaximumNArgs(1),
-		RunE:  runMilestoneShow,
+		Long: `Show milestone detail with issues and progress.
+
+--format markdown writes the milestone and its issues as one markdown document,
+issues in dependency order (each after its blockers), so a review tool that
+reads files can take the chain as one. Each entity appears as the frontmatter
+and body the store holds, under a <!-- zhi:issue <id> --> marker, so a section
+parses back into the issue it came from. Telemetry is not included.`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: runMilestoneShow,
 	}
 	cmd.Flags().Int("workers", 0, "show forecast for up to N parallel workers (0 = no forecast)")
 	cmd.Flags().String("label", "", "scope issue list and telemetry to issues with this label")
