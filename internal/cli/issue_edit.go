@@ -72,6 +72,11 @@ func runIssueEdit(cmd *cobra.Command, args []string) error {
 	var refInput string
 	if len(args) > 0 {
 		refInput = args[0]
+		// An explicit empty ref is almost always an unset shell variable. Resolving
+		// it to HEAD would edit some other issue and report success (#36).
+		if strings.TrimSpace(refInput) == "" {
+			return fmt.Errorf("empty issue ref: pass an issue ID, or omit the ref (or pass HEAD) for the current issue")
+		}
 	}
 
 	// --split, --merge and --purge are mutually exclusive with each other;
