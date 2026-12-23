@@ -19,6 +19,7 @@ func NewMilestoneCommand() *cobra.Command {
 
 	cmd.AddCommand(
 		newMilestoneAddCommand(),
+		newMilestoneImportCommand(),
 		newMilestoneListCommand(),
 		newMilestoneShowCommand(),
 		newMilestoneEditCommand(),
@@ -59,7 +60,8 @@ func newMilestoneShowCommand() *cobra.Command {
 issues in dependency order (each after its blockers), so a review tool that
 reads files can take the chain as one. Each entity appears as the frontmatter
 and body the store holds, under a <!-- zhi:issue <id> --> marker, so a section
-parses back into the issue it came from. Telemetry is not included.`,
+parses back into the issue it came from, and 'milestone import' rebuilds
+the chain from it. Telemetry is not included.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: runMilestoneShow,
 	}

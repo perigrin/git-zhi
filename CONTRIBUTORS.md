@@ -178,6 +178,7 @@ Notable flags:
 - `milestone show --label <name>` — filter milestone issues by label
 - `milestone edit --state stop` — end a milestone halted on purpose: needs a postmortem and every issue done or cancelled, runs no verify; `reopen` undoes it. `Milestone.Ended()` is the terminal-state check
 - `milestone show --format markdown` — the milestone and its issues as one document, issues in dependency order, each section the stored frontmatter and body under a `<!-- zhi:issue <id> -->` marker so it parses back with `issue.Parse`
+- `milestone import <file|->` — rebuild a milestone and its issues from that document, keeping IDs: absent entities are created, identical ones left alone, differing ones refuse the whole import unless `--replace`; every blocker must be in the document or the repository. Carries entity content, not ref history
 - `milestone edit --resolve` — run the milestone's resolution command
 - `milestone prune --dry-run` — report which empty, unauthored milestones would be removed
 - `milestone edit --state complete` — run quality gates and mark milestone completed

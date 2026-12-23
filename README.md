@@ -116,6 +116,7 @@ git zhi milestone list
 git zhi milestone show                   # current milestone with telemetry
 git zhi milestone show --workers 3       # completion forecast with worker count
 git zhi milestone show M --format markdown > chain.md  # the chain as one document
+git zhi milestone import chain.md      # rebuild it elsewhere, IDs kept (--replace to overwrite)
 git zhi milestone edit v0.1 --name "Parser MVP"
 git zhi milestone edit v0.1 --resolve    # execute resolution command
 git zhi milestone edit v0.1 --state complete  # gated completion
