@@ -99,6 +99,11 @@ func containsAny(s string, subs []string) bool {
 	return false
 }
 
+// outputWaitDelay is how long Execute waits for the output pipes to close once
+// the command itself has exited or been killed. A child still holding them
+// would otherwise block it for as long as the child lives.
+const outputWaitDelay = 2 * time.Second
+
 // Execute runs cmd via a shell in the given repoRoot directory, enforcing
 // a maximum wall-clock duration of timeout. It always returns a populated Result:
 //   - On success: ExitCode 0, Stdout/Stderr captured.
@@ -106,13 +111,16 @@ func containsAny(s string, subs []string) bool {
 //   - On timeout: process killed, TimedOut true, ExitCode -1.
 //
 // On Unix, the command runs in its own process group so timeout handling
-// can kill all spawned children, not just the direct child.
+// can kill all spawned children, not just the direct child. A child that
+// started its own group survives that kill. It cannot hold Execute up, but it
+// keeps running.
 func Execute(cmd string, repoRoot string, timeout time.Duration) Result {
 	var stdout, stderr bytes.Buffer
 	c := newShellCommand(cmd)
 	c.Dir = repoRoot
 	c.Stdout = &stdout
 	c.Stderr = &stderr
+	c.WaitDelay = outputWaitDelay
 	setProcGroup(c)
 
 	if err := c.Start(); err != nil {
@@ -133,6 +141,17 @@ func Execute(cmd string, repoRoot string, timeout time.Duration) Result {
 
 	err := c.Wait()
 	timer.Stop()
+
+	if err != nil {
+		// A failed command, or one whose background child held the output open,
+		// may have left that child running where the next criterion meets it.
+		killProcessGroup(c)
+	}
+	if errors.Is(err, exec.ErrWaitDelay) {
+		// Only the wait for output was cut short. ErrWaitDelay is returned in
+		// place of nil, so the command itself exited 0.
+		err = nil
+	}
 
 	result := Result{
 		Command: cmd,
