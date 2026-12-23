@@ -53,7 +53,7 @@ func bodyEdgeReadBody(t *testing.T, app *cli.App, uuidStr string) string {
 func TestIssueEditBody_EmptyString(t *testing.T) {
 	app, _ := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Issue for empty string body")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	originalBody := bodyEdgeReadBody(t, app, uuidStr)
 
@@ -87,7 +87,7 @@ func TestIssueEditBody_EmptyString(t *testing.T) {
 func TestIssueEditBody_StdinSentinel_TTY(t *testing.T) {
 	app, _ := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Issue for TTY stdin sentinel")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 	originalBody := bodyEdgeReadBody(t, app, uuidStr)
 
 	tty, err := os.Open(os.DevNull)
@@ -115,7 +115,7 @@ func TestIssueEditBody_StdinSentinel_TTY(t *testing.T) {
 func TestIssueEditBody_StdinSentinel_Empty(t *testing.T) {
 	app, _ := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Issue for empty stdin sentinel")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 	originalBody := bodyEdgeReadBody(t, app, uuidStr)
 
 	_, _, err := runWithStdin(app, "", "issue", "edit", prefix, "--body", "-")
@@ -138,7 +138,7 @@ func TestIssueEditBody_StdinSentinel_Empty(t *testing.T) {
 func TestIssueEditBody_NoEditor(t *testing.T) {
 	app, _ := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Issue for no editor")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 	originalBody := bodyEdgeReadBody(t, app, uuidStr)
 
 	t.Setenv("PATH", t.TempDir())
@@ -165,7 +165,7 @@ func TestIssueEditBody_NoEditor(t *testing.T) {
 func TestIssueEditBody_EditorFails(t *testing.T) {
 	app, _ := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Issue for editor failure")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Give the issue a known body via the stdin sentinel first.
 	_, _, err := runWithStdin(app, "Body before failing editor", "issue", "edit", prefix, "--body", "-")
@@ -197,7 +197,7 @@ func TestIssueEditBody_EditorFails(t *testing.T) {
 func TestIssueEditBody_BoolFlagMisuse(t *testing.T) {
 	app, _ := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Issue for bool flag misuse")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 	originalBody := bodyEdgeReadBody(t, app, uuidStr)
 
 	// --body is the last token: pflag has nothing to consume as its value.
@@ -232,7 +232,7 @@ func TestIssueEditBody_BadRef(t *testing.T) {
 func TestIssueEditBody_OversizeInline(t *testing.T) {
 	app, _ := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Issue for oversize inline body")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	big := strings.Repeat("x", 1024*1024)
 

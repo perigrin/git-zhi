@@ -353,7 +353,7 @@ func TestIssueEdit_Start_AlreadyInProgress(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Double Start")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("first start failed: %v", err)

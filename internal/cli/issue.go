@@ -333,12 +333,12 @@ func runIssueAdd(cmd *cobra.Command, args []string) error {
 	// Human-readable output
 	if len(created) == 1 {
 		iss := created[0]
-		fmt.Fprintf(cmd.OutOrStdout(), "Created %s: %s\n", iss.ID.String()[:8], iss.Title)
+		fmt.Fprintf(cmd.OutOrStdout(), "Created %s: %s\n", issue.ShortID(iss.ID), iss.Title)
 	} else {
 		fmt.Fprintf(cmd.OutOrStdout(), "Created %d issues:\n", len(created))
 		for _, iss := range created {
 			annotation := depAnnotations[iss.ID]
-			fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s%s\n", iss.ID.String()[:8], iss.Title, annotation)
+			fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s%s\n", issue.ShortID(iss.ID), iss.Title, annotation)
 		}
 	}
 
@@ -372,7 +372,7 @@ func resolveBatchDep(ref string, titleIndex map[string]*issue.Issue, app *App) (
 	}
 	var matches []*issue.Issue
 	for _, existing := range allIssues {
-		if strings.HasPrefix(existing.ID.String(), ref) {
+		if resolve.MatchesID(existing.ID.String(), ref) {
 			matches = append(matches, existing)
 		}
 	}

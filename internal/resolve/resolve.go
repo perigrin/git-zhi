@@ -104,7 +104,7 @@ func resolveUUIDPrefix(store *storage.Store, prefix string) (string, error) {
 	var matches []string
 	for _, ref := range refs {
 		uuidSegment := strings.TrimPrefix(ref, issue.RefPrefix)
-		if strings.HasPrefix(uuidSegment, prefix) {
+		if MatchesID(uuidSegment, prefix) {
 			matches = append(matches, ref)
 		}
 	}
@@ -145,9 +145,30 @@ func resolveTitleSubstring(store *storage.Store, input string) (string, error) {
 	default:
 		candidates := make([]string, len(matches))
 		for i, iss := range matches {
-			candidates[i] = iss.ID.String()[:8] + " " + iss.Title
+			candidates[i] = issue.ShortID(iss.ID) + " " + iss.Title
 		}
 		sort.Strings(candidates)
 		return "", fmt.Errorf("%w: title %q matches %d issues: %s", ErrAmbiguous, input, len(matches), strings.Join(candidates, "; "))
 	}
+}
+
+// MatchesID reports whether input names the issue whose UUID is id: as a
+// prefix, or, since the short ID printed everywhere is a UUID's last 8 hex
+// digits (#37), as a suffix of at least that length. Shorter input is not
+// matched as a suffix: a title word such as "bad" could otherwise end some ID
+// and shadow the title search that follows.
+func MatchesID(id, input string) bool {
+	if strings.HasPrefix(id, input) {
+		return true
+	}
+	return len(input) >= issue.ShortIDLen && isHex(input) && strings.HasSuffix(id, input)
+}
+
+func isHex(s string) bool {
+	for _, c := range s {
+		if !strings.ContainsRune("0123456789abcdef-", c) {
+			return false
+		}
+	}
+	return true
 }

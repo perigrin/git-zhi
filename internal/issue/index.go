@@ -102,7 +102,7 @@ func BuildLabelIndexes(store *storage.Store, issues []*Issue) error {
 			indexRef := labelIndexRefPrefix(label) + iss.ID.String()
 			issueRef := RefPrefix + iss.ID.String()
 			content := []byte(issueRef)
-			if err := store.WriteEntity(indexRef, "ref", content, "index: "+label+" -> "+iss.ID.String()[:8]); err != nil {
+			if err := store.WriteEntity(indexRef, "ref", content, "index: "+label+" -> "+ShortID(iss.ID)); err != nil {
 				return fmt.Errorf("write label index ref %q: %w", indexRef, err)
 			}
 		}

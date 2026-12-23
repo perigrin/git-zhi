@@ -275,6 +275,9 @@ func runMilestoneShow(cmd *cobra.Command, args []string) error {
 	workerCap := computeWorkerCapacity(msIssues)
 
 	format, _ := cmd.Root().PersistentFlags().GetString("format")
+	if format == "markdown" {
+		return writeMilestoneMarkdown(cmd.OutOrStdout(), ms, msIssues)
+	}
 	if format == "json" {
 		out := &milestoneShowJSON{
 			Milestone:      ms,
@@ -303,6 +306,9 @@ func showMilestoneHuman(cmd *cobra.Command, ms *milestone.Milestone, issues []*i
 	w := cmd.OutOrStdout()
 
 	fmt.Fprintf(w, "Milestone: %s\n", ms.Name)
+	if ms.Ended() {
+		fmt.Fprintf(w, "State:     %s\n", ms.State)
+	}
 	if ms.Due != nil {
 		fmt.Fprintf(w, "Due:       %s\n", ms.Due.Format("Jan 02 2006"))
 	}
@@ -370,7 +376,7 @@ func showMilestoneHuman(cmd *cobra.Command, ms *milestone.Milestone, issues []*i
 				icon = "?"
 			}
 			fmt.Fprintf(w, "  %s  %-40s %s %s\n",
-				iss.ID.String()[:8],
+				issue.ShortID(iss.ID),
 				iss.Title,
 				icon,
 				string(iss.State),

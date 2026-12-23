@@ -19,6 +19,7 @@ func NewMilestoneCommand() *cobra.Command {
 
 	cmd.AddCommand(
 		newMilestoneAddCommand(),
+		newMilestoneImportCommand(),
 		newMilestoneListCommand(),
 		newMilestoneShowCommand(),
 		newMilestoneEditCommand(),
@@ -53,8 +54,16 @@ func newMilestoneShowCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "show [name]",
 		Short: "Show milestone detail with issues and progress",
-		Args:  cobra.MaximumNArgs(1),
-		RunE:  runMilestoneShow,
+		Long: `Show milestone detail with issues and progress.
+
+--format markdown writes the milestone and its issues as one markdown document,
+issues in dependency order (each after its blockers), so a review tool that
+reads files can take the chain as one. Each entity appears as the frontmatter
+and body the store holds, under a <!-- zhi:issue <id> --> marker, so a section
+parses back into the issue it came from, and 'milestone import' rebuilds
+the chain from it. Telemetry is not included.`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: runMilestoneShow,
 	}
 	cmd.Flags().Int("workers", 0, "show forecast for up to N parallel workers (0 = no forecast)")
 	cmd.Flags().String("label", "", "scope issue list and telemetry to issues with this label")
@@ -73,7 +82,7 @@ func newMilestoneEditCommand() *cobra.Command {
 	cmd.Flags().String("tag", "", "create a named tag pointing to this milestone")
 	cmd.Flags().String("untag", "", "delete a named tag")
 	cmd.Flags().Bool("resolve", false, "execute the milestone's resolution command")
-	cmd.Flags().String("state", "", "transition milestone state (only 'complete' is supported)")
+	cmd.Flags().String("state", "", "transition milestone state: complete (runs the verify gate), stop (halted on purpose; needs a postmortem and every issue done or cancelled), or reopen")
 	cmd.Flags().Int("timeout", 0, "per-criterion timeout in seconds for the --state complete verify gate (0 = verify's default)")
 	cmd.Flags().Bool("force", false, "with --state complete, close a milestone whose issues extracted zero acceptance criteria (does not skip the issue or resolution gates, and does not override a genuine regression)")
 	cmd.Flags().String("body", "", "replace the body: inline text, '-' for stdin, or '' to open $EDITOR")

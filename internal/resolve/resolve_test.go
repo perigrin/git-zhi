@@ -362,3 +362,29 @@ func TestResolveRef_UnknownPrefixStillFallsThroughToTitle(t *testing.T) {
 		t.Errorf("resolved to %q, expected the issue with id %s", ref, id)
 	}
 }
+
+// The short ID printed everywhere (#37) is a UUID's last 8 hex digits; it must
+// resolve, report ambiguity rather than pick, and not shadow title search.
+func TestResolveRef_ShortIDSuffix(t *testing.T) {
+	store := initTestStore(t)
+	a := uuid.Must(uuid.FromString("01a2a244-0000-7000-8000-00000000beef"))
+	b := uuid.Must(uuid.FromString("01a2a244-0000-7000-8000-11110000beef"))
+	c := uuid.Must(uuid.FromString("01a2a244-0000-7000-8000-000012345678"))
+	writeTestIssue(t, store, a, issue.StatePending, "fix the bad parser")
+	writeTestIssue(t, store, b, issue.StatePending, "second")
+	writeTestIssue(t, store, c, issue.StatePending, "third")
+
+	if ref, err := resolve.ResolveRef(store, "12345678"); err != nil || ref != issue.RefPrefix+c.String() {
+		t.Errorf("short ID 12345678: got %q, %v; want %s", ref, err, c)
+	}
+	if _, err := resolve.ResolveRef(store, "0000beef"); err == nil || !strings.Contains(err.Error(), "matches 2 issues") {
+		t.Errorf("short ID shared by two issues: want an ambiguity error, got %v", err)
+	}
+	// "beef" ends a and b, but is shorter than a short ID, so it goes to title search and finds nothing.
+	if _, err := resolve.ResolveRef(store, "beef"); err == nil || strings.Contains(err.Error(), "matches") {
+		t.Errorf("4-digit input matched as a suffix: %v", err)
+	}
+	if ref, err := resolve.ResolveRef(store, "bad"); err != nil || ref != issue.RefPrefix+a.String() {
+		t.Errorf("title word %q: got %q, %v; want %s", "bad", ref, err, a)
+	}
+}

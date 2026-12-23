@@ -5,6 +5,7 @@ package project
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/perigrin/git-zhi/internal/issue"
 
 	"github.com/spf13/cobra"
 
@@ -140,10 +141,7 @@ func newNextCommand(format *string) *cobra.Command {
 				return enc.Encode(result)
 			}
 
-			shortID := issueID.String()
-			if len(shortID) >= 8 {
-				shortID = shortID[:8]
-			}
+			shortID := issue.Short(issueID.String())
 			fmt.Fprintf(cmd.OutOrStdout(), "repo:  %s\n", repoPath)
 			fmt.Fprintf(cmd.OutOrStdout(), "issue: %s  %s\n", shortID, title)
 			return nil

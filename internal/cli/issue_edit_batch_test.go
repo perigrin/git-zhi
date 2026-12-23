@@ -104,7 +104,7 @@ func TestIssueEditBatch_InvalidIDContinues(t *testing.T) {
 	batchInput := fmt.Sprintf(
 		`{"issue_id": "deadbeef", "fields": {"urgency": "high"}}`+"\n"+
 			`{"issue_id": "%s", "fields": {"urgency": "low"}}`,
-		id[:8],
+		issue.Short(id),
 	)
 
 	stdout, _, err := runWithStdin(app, batchInput, "issue", "edit", "--batch")
@@ -148,7 +148,7 @@ func TestIssueEditBatch_StateChange(t *testing.T) {
 
 	batchInput := fmt.Sprintf(
 		`{"issue_id": "%s", "fields": {"state": "cancel"}}`,
-		id[:8],
+		issue.Short(id),
 	)
 
 	before := time.Now().Add(-time.Second)
@@ -267,7 +267,7 @@ func TestIssueEditBatch_Labels(t *testing.T) {
 
 	batchInput := fmt.Sprintf(
 		`{"issue_id": "%s", "fields": {"labels": ["LOPS", "infra"]}}`,
-		id[:8],
+		issue.Short(id),
 	)
 
 	stdout, _, err := runWithStdin(app, batchInput, "issue", "edit", "--batch")
@@ -306,7 +306,7 @@ func TestIssueEditBatch_LastSyncedAt(t *testing.T) {
 
 	batchInput := fmt.Sprintf(
 		`{"issue_id": "%s", "fields": {"last_synced_at": "%s"}}`,
-		id[:8], syncTime,
+		issue.Short(id), syncTime,
 	)
 
 	stdout, _, err := runWithStdin(app, batchInput, "issue", "edit", "--batch")
@@ -343,7 +343,7 @@ func TestIssueEditBatch_TrackerID(t *testing.T) {
 
 	batchInput := fmt.Sprintf(
 		`{"issue_id": "%s", "fields": {"tracker_id": "jira:LOPS-142"}}`,
-		id[:8],
+		issue.Short(id),
 	)
 
 	stdout, _, err := runWithStdin(app, batchInput, "issue", "edit", "--batch")
@@ -403,7 +403,7 @@ func TestIssueEditBatch_InvalidUrgency(t *testing.T) {
 
 	batchInput := fmt.Sprintf(
 		`{"issue_id": "%s", "fields": {"urgency": "extreme"}}`,
-		id[:8],
+		issue.Short(id),
 	)
 
 	stdout, _, err := runWithStdin(app, batchInput, "issue", "edit", "--batch")
@@ -447,7 +447,7 @@ func TestIssueEditBatch_Title(t *testing.T) {
 
 	batchInput := fmt.Sprintf(
 		`{"issue_id": "%s", "fields": {"title": "Renamed Title"}}`,
-		id[:8],
+		issue.Short(id),
 	)
 
 	stdout, _, err := runWithStdin(app, batchInput, "issue", "edit", "--batch")
@@ -570,9 +570,9 @@ func TestBatchDep_AmbiguousPrefixIsRefused(t *testing.T) {
 	a := createEditTestIssue(t, app, "first")
 	b := createEditTestIssue(t, app, "second")
 
-	shared := a[:8]
-	if b[:8] != shared {
-		t.Skipf("test issues did not share a prefix window (%s vs %s)", a[:8], b[:8])
+	shared := issue.Short(a)
+	if issue.Short(b) != shared {
+		t.Skipf("test issues did not share a prefix window (%s vs %s)", issue.Short(a), issue.Short(b))
 	}
 
 	stdin := fmt.Sprintf("---\ntitle: \"dependent\"\nafter: %s\n---\nbody\n", shared)

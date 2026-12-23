@@ -380,10 +380,7 @@ tests, criterion that timed out, or no acceptance criteria extracted at all.`,
 					}
 				}
 
-				shortID := iss.ID.String()
-				if len(shortID) >= 8 {
-					shortID = shortID[:8]
-				}
+				shortID := issue.Short(iss.ID.String())
 				if !dryRun && format != "json" {
 					// Print issue header in human format.
 					fmt.Fprintf(cmd.OutOrStdout(), "%s  %s\n", shortID, iss.Title)

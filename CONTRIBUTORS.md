@@ -82,6 +82,16 @@ its own ref whose commit history is an append-only event log. Current state
 is derived by reading the latest commit. Events never delete information —
 they only add facts (two-phase set pattern for dependencies).
 
+Writes are conditional. A `Store` remembers, per ref, the tip it first read
+(or last wrote), and `WriteEntity` updates the ref only if it still points
+there, through go-git's file-locked `CheckAndSetReference`. A write built on
+content another process has since changed fails with `storage.ErrConflict`
+and writes nothing, so two concurrent `--state start` calls cannot both
+succeed. One `Store` per command is the unit: a long-lived `Store` that
+re-reads a ref still holds its first read as the basis. A ref lookup that
+finds a loose ref file mid-rewrite retries rather than reporting the ref
+missing.
+
 ### Core Domain Concepts
 
 - **Chain**: The dependency DAG of issues. Default chain is `_`.
@@ -166,6 +176,9 @@ Notable flags:
 - `issue list --assigned <worker>` — filter by assignment
 - `milestone show --workers N` — include parallelization forecast up to N workers
 - `milestone show --label <name>` — filter milestone issues by label
+- `milestone edit --state stop` — end a milestone halted on purpose: needs a postmortem and every issue done or cancelled, runs no verify; `reopen` undoes it. `Milestone.Ended()` is the terminal-state check
+- `milestone show --format markdown` — the milestone and its issues as one document, issues in dependency order, each section the stored frontmatter and body under a `<!-- zhi:issue <id> -->` marker so it parses back with `issue.Parse`
+- `milestone import <file|->` — rebuild a milestone and its issues from that document, keeping IDs: absent entities are created, identical ones left alone, differing ones refuse the whole import unless `--replace`; every blocker must be in the document or the repository. Carries entity content, not ref history
 - `milestone edit --resolve` — run the milestone's resolution command
 - `milestone prune --dry-run` — report which empty, unauthored milestones would be removed
 - `milestone edit --state complete` — run quality gates and mark milestone completed
@@ -227,8 +240,12 @@ should ever read an actor to decide what a worker is permitted to do.
 
 ### Issue Identity
 
-UUIDv7 — time-ordered, globally unique. Displayed truncated (8 chars).
-Resolvable by UUID prefix, tag name, or unambiguous title substring.
+UUIDv7 — time-ordered, globally unique. Displayed as its last 8 hex digits
+(`issue.ShortID`), which are random; the leading digits are a timestamp and
+are shared by every issue created within about 65 seconds. Resolvable by UUID
+prefix, by a suffix of at least 8 hex digits (so a displayed short ID
+resolves), by tag name, or by unambiguous title substring. Use `issue.ShortID`
+for display rather than slicing the string.
 
 ### Subcommand Discovery
 

@@ -297,7 +297,7 @@ func chainListGroupedHuman(cmd *cobra.Command, app *App, issues []*issue.Issue, 
 				icon = "?"
 			}
 			fmt.Fprintf(w, "  %s  %-40s %s %s\n",
-				iss.ID.String()[:8],
+				issue.ShortID(iss.ID),
 				iss.Title,
 				icon,
 				string(iss.State),
@@ -374,7 +374,7 @@ func chainListReadyHuman(cmd *cobra.Command, items []issueWithPaths, overlapDete
 	fmt.Fprintf(w, " (no blocking dependencies)\n\n")
 
 	for _, item := range items {
-		fmt.Fprintf(w, "  %s  %s", item.iss.ID.String()[:8], item.iss.Title)
+		fmt.Fprintf(w, "  %s  %s", issue.ShortID(item.iss.ID), item.iss.Title)
 		if len(item.paths) > 0 {
 			fmt.Fprintf(w, "    paths: %s", strings.Join(item.paths, ", "))
 		}
@@ -404,7 +404,7 @@ func chainListCriticalHuman(cmd *cobra.Command, chain []*issue.Issue, parallel [
 			icon = "?"
 		}
 		fmt.Fprintf(w, "  %s  %-40s %s %s\n",
-			iss.ID.String()[:8],
+			issue.ShortID(iss.ID),
 			iss.Title,
 			icon,
 			string(iss.State),
@@ -415,12 +415,12 @@ func chainListCriticalHuman(cmd *cobra.Command, chain []*issue.Issue, parallel [
 	}
 
 	if len(chain) > 0 {
-		fmt.Fprintf(w, "\nCurrent constraint: %s\n", chain[0].ID.String()[:8])
+		fmt.Fprintf(w, "\nCurrent constraint: %s\n", issue.ShortID(chain[0].ID))
 	}
 	if len(parallel) > 0 {
 		ids := make([]string, len(parallel))
 		for i, iss := range parallel {
-			ids[i] = iss.ID.String()[:8]
+			ids[i] = issue.ShortID(iss.ID)
 		}
 		fmt.Fprintf(w, "Parallel work available: %s\n", strings.Join(ids, ", "))
 	}

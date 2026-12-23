@@ -202,7 +202,7 @@ func listHuman(cmd *cobra.Command, issues []*issue.Issue, readyOnly bool) error 
 			icon = "?"
 		}
 		line := fmt.Sprintf("  %s  %-40s %s %s",
-			iss.ID.String()[:8],
+			issue.ShortID(iss.ID),
 			iss.Title,
 			icon,
 			string(iss.State),
@@ -212,7 +212,7 @@ func listHuman(cmd *cobra.Command, issues []*issue.Issue, readyOnly bool) error 
 		if len(iss.BlockedBy) > 0 && !readyOnly {
 			prefixes := make([]string, len(iss.BlockedBy))
 			for i, id := range iss.BlockedBy {
-				prefixes[i] = id.String()[:8]
+				prefixes[i] = issue.ShortID(id)
 			}
 			line += fmt.Sprintf(" (blocked by %s)", strings.Join(prefixes, ", "))
 		}

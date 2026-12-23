@@ -72,6 +72,11 @@ func runIssueEdit(cmd *cobra.Command, args []string) error {
 	var refInput string
 	if len(args) > 0 {
 		refInput = args[0]
+		// An explicit empty ref is almost always an unset shell variable. Resolving
+		// it to HEAD would edit some other issue and report success (#36).
+		if strings.TrimSpace(refInput) == "" {
+			return fmt.Errorf("empty issue ref: pass an issue ID, or omit the ref (or pass HEAD) for the current issue")
+		}
 	}
 
 	// --split, --merge and --purge are mutually exclusive with each other;
@@ -328,7 +333,7 @@ func runIssueEdit(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return fmt.Errorf("marshal issue: %w", err)
 		}
-		commitMsg := fmt.Sprintf("Edit issue %s: %s", uuidStr[:8], stateAction)
+		commitMsg := fmt.Sprintf("Edit issue %s: %s", issue.Short(uuidStr), stateAction)
 		if err := app.Store.WriteEntity(refPath, "issue.md", out, commitMsg); err != nil {
 			return fmt.Errorf("write issue: %w", err)
 		}
@@ -387,8 +392,8 @@ func runIssueEdit(cmd *cobra.Command, args []string) error {
 		msName, _ := cmd.Flags().GetString("milestone")
 		if msName != "" {
 			ms, msErr := milestone.LoadMilestone(app.Store, msName)
-			if msErr == nil && ms.State == "completed" {
-				return fmt.Errorf("cannot assign issue to completed milestone %q", msName)
+			if msErr == nil && ms.Ended() {
+				return fmt.Errorf("cannot assign issue to %s milestone %q", ms.State, msName)
 			}
 		}
 		iss.Milestone = msName
@@ -508,7 +513,7 @@ func runIssueEdit(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return fmt.Errorf("marshal issue: %w", err)
 		}
-		commitMsg := fmt.Sprintf("Edit issue %s", uuidStr[:8])
+		commitMsg := fmt.Sprintf("Edit issue %s", issue.Short(uuidStr))
 		if err := app.Store.WriteEntity(refPath, "issue.md", out, commitMsg); err != nil {
 			return fmt.Errorf("write issue: %w", err)
 		}
@@ -546,7 +551,7 @@ func addBlockEdge(app *App, iss *issue.Issue, issUUIDStr, targetInput string) er
 	}
 	g := graph.New(allIssues)
 	if g.HasCycle(issUUID, targetUUID) {
-		return fmt.Errorf("adding edge %s -> %s would create a cycle", issUUIDStr[:8], targetUUIDStr[:8])
+		return fmt.Errorf("adding edge %s -> %s would create a cycle", issue.Short(issUUIDStr), issue.Short(targetUUIDStr))
 	}
 
 	// Add target to this.Blocks (deduplicated).
@@ -564,7 +569,7 @@ func addBlockEdge(app *App, iss *issue.Issue, issUUIDStr, targetInput string) er
 		return fmt.Errorf("parse target issue: %w", err)
 	}
 	if tIss.State == issue.StateDone || tIss.State == issue.StateCancelled {
-		return fmt.Errorf("cannot add dependency: target issue %s is %s (done/cancelled issues cannot gain dependencies)", targetUUIDStr[:8], tIss.State)
+		return fmt.Errorf("cannot add dependency: target issue %s is %s (done/cancelled issues cannot gain dependencies)", issue.Short(targetUUIDStr), tIss.State)
 	}
 	if !slices.Contains(tIss.BlockedBy, issUUID) {
 		tIss.BlockedBy = append(tIss.BlockedBy, issUUID)
@@ -574,7 +579,7 @@ func addBlockEdge(app *App, iss *issue.Issue, issUUIDStr, targetInput string) er
 	if err != nil {
 		return fmt.Errorf("marshal target issue: %w", err)
 	}
-	commitMsg := fmt.Sprintf("Edit issue %s: add blocked_by %s", targetUUIDStr[:8], issUUIDStr[:8])
+	commitMsg := fmt.Sprintf("Edit issue %s: add blocked_by %s", issue.Short(targetUUIDStr), issue.Short(issUUIDStr))
 	if err := app.Store.WriteEntity(targetRef, "issue.md", tOut, commitMsg); err != nil {
 		return fmt.Errorf("write target issue: %w", err)
 	}
@@ -604,7 +609,7 @@ func addBlockedByEdge(app *App, iss *issue.Issue, issUUIDStr, targetInput string
 	}
 
 	if iss.State == issue.StateDone || iss.State == issue.StateCancelled {
-		return fmt.Errorf("cannot add dependency: issue %s is %s (done/cancelled issues cannot gain dependencies)", issUUIDStr[:8], iss.State)
+		return fmt.Errorf("cannot add dependency: issue %s is %s (done/cancelled issues cannot gain dependencies)", issue.Short(issUUIDStr), iss.State)
 	}
 
 	// Check for cycles before persisting the edge. For --after, the edge is
@@ -615,7 +620,7 @@ func addBlockedByEdge(app *App, iss *issue.Issue, issUUIDStr, targetInput string
 	}
 	g := graph.New(allIssues)
 	if g.HasCycle(targetUUID, issUUID) {
-		return fmt.Errorf("adding edge %s -> %s would create a cycle", targetUUIDStr[:8], issUUIDStr[:8])
+		return fmt.Errorf("adding edge %s -> %s would create a cycle", issue.Short(targetUUIDStr), issue.Short(issUUIDStr))
 	}
 
 	// Add target to this.BlockedBy (deduplicated).
@@ -640,7 +645,7 @@ func addBlockedByEdge(app *App, iss *issue.Issue, issUUIDStr, targetInput string
 	if err != nil {
 		return fmt.Errorf("marshal target issue: %w", err)
 	}
-	commitMsg := fmt.Sprintf("Edit issue %s: add blocks %s", targetUUIDStr[:8], issUUIDStr[:8])
+	commitMsg := fmt.Sprintf("Edit issue %s: add blocks %s", issue.Short(targetUUIDStr), issue.Short(issUUIDStr))
 	if err := app.Store.WriteEntity(targetRef, "issue.md", tOut, commitMsg); err != nil {
 		return fmt.Errorf("write target issue: %w", err)
 	}
@@ -684,7 +689,7 @@ func removeBlockEdge(app *App, iss *issue.Issue, issUUIDStr, targetInput string)
 	if err != nil {
 		return fmt.Errorf("marshal target issue: %w", err)
 	}
-	commitMsg := fmt.Sprintf("Edit issue %s: remove blocked_by %s", targetUUIDStr[:8], issUUIDStr[:8])
+	commitMsg := fmt.Sprintf("Edit issue %s: remove blocked_by %s", issue.Short(targetUUIDStr), issue.Short(issUUIDStr))
 	if err := app.Store.WriteEntity(targetRef, "issue.md", tOut, commitMsg); err != nil {
 		return fmt.Errorf("write target issue: %w", err)
 	}
@@ -753,7 +758,7 @@ func checkBlockers(app *App, starting *issue.Issue, force bool) error {
 
 	names := make([]string, len(blockers))
 	for i, b := range blockers {
-		names[i] = fmt.Sprintf("%s %s (%s)", b.ID.String()[:8], b.Title, b.State)
+		names[i] = fmt.Sprintf("%s %s (%s)", issue.ShortID(b.ID), b.Title, b.State)
 	}
 	return fmt.Errorf("cannot start: %d unresolved blocker(s):\n  %s\nfinish or cancel them first, or pass --force",
 		len(blockers), strings.Join(names, "\n  "))
@@ -817,7 +822,7 @@ func findOpenSession(sessions []issue.Session) int {
 
 // printEditResult writes the human-readable output for a state transition.
 func printEditResult(cmd *cobra.Command, action, uuidStr string, iss *issue.Issue, currentHEAD string) error {
-	shortID := uuidStr[:8]
+	shortID := issue.Short(uuidStr)
 	shortHEAD := shortSHA(currentHEAD)
 
 	switch action {
@@ -1018,10 +1023,10 @@ func runIssueEditSplit(cmd *cobra.Command, app *App, refInput string) error {
 		if marshalErr != nil {
 			return fmt.Errorf("marshal issue: %w", marshalErr)
 		}
-		if writeErr := app.Store.WriteEntity(refPath, "issue.md", out, fmt.Sprintf("Split issue %s: replace content", uuidStr[:8])); writeErr != nil {
+		if writeErr := app.Store.WriteEntity(refPath, "issue.md", out, fmt.Sprintf("Split issue %s: replace content", issue.Short(uuidStr))); writeErr != nil {
 			return fmt.Errorf("write issue: %w", writeErr)
 		}
-		fmt.Fprintf(cmd.OutOrStdout(), "Split %s: replaced content\n", uuidStr[:8])
+		fmt.Fprintf(cmd.OutOrStdout(), "Split %s: replaced content\n", issue.Short(uuidStr))
 		return nil
 	}
 
@@ -1083,7 +1088,7 @@ func runIssueEditSplit(cmd *cobra.Command, app *App, refInput string) error {
 			continue
 		}
 		_ = app.Store.WriteEntity(downRef, "issue.md", downOut,
-			fmt.Sprintf("Edit issue %s: blocked_by transferred to %s", downUUID.String()[:8], lastNew.ID.String()[:8]))
+			fmt.Sprintf("Edit issue %s: blocked_by transferred to %s", issue.ShortID(downUUID), issue.ShortID(lastNew.ID)))
 	}
 
 	// Write the updated original issue.
@@ -1091,7 +1096,7 @@ func runIssueEditSplit(cmd *cobra.Command, app *App, refInput string) error {
 	if err != nil {
 		return fmt.Errorf("marshal original issue: %w", err)
 	}
-	if err := app.Store.WriteEntity(refPath, "issue.md", origOut, fmt.Sprintf("Split issue %s", uuidStr[:8])); err != nil {
+	if err := app.Store.WriteEntity(refPath, "issue.md", origOut, fmt.Sprintf("Split issue %s", issue.Short(uuidStr))); err != nil {
 		return fmt.Errorf("write original issue: %w", err)
 	}
 
@@ -1108,19 +1113,19 @@ func runIssueEditSplit(cmd *cobra.Command, app *App, refInput string) error {
 	}
 
 	// Human-readable output.
-	fmt.Fprintf(cmd.OutOrStdout(), "Split %s into:\n", uuidStr[:8])
-	fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s\n", uuidStr[:8], origIss.Title)
+	fmt.Fprintf(cmd.OutOrStdout(), "Split %s into:\n", issue.Short(uuidStr))
+	fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s\n", issue.Short(uuidStr), origIss.Title)
 	for i, ni := range newIssues {
 		fmt.Fprintf(cmd.OutOrStdout(), "   \u2193\n")
 		_ = i
-		fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s\n", ni.ID.String()[:8], ni.Title)
+		fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s\n", issue.ShortID(ni.ID), ni.Title)
 	}
 
 	// Report transferred downstream deps.
 	if len(origDownstream) > 0 {
 		for _, downUUID := range origDownstream {
 			fmt.Fprintf(cmd.OutOrStdout(), "\nDependencies transferred: %s now blocked by %s\n",
-				downUUID.String()[:8], lastNew.ID.String()[:8])
+				issue.ShortID(downUUID), issue.ShortID(lastNew.ID))
 		}
 	}
 
@@ -1240,7 +1245,7 @@ func runIssueEditMerge(cmd *cobra.Command, app *App, refInput string) error {
 		}
 		_ = app.Store.WriteEntity(downRef, "issue.md", downOut,
 			fmt.Sprintf("Edit issue %s: blocked_by transferred from %s to %s",
-				downUUID.String()[:8], mergeUUIDStr[:8], uuidStr[:8]))
+				issue.ShortID(downUUID), issue.Short(mergeUUIDStr), issue.Short(uuidStr)))
 	}
 
 	// For each issue that blocked mergeIss, update their Blocks to point to iss.
@@ -1268,7 +1273,7 @@ func runIssueEditMerge(cmd *cobra.Command, app *App, refInput string) error {
 		}
 		_ = app.Store.WriteEntity(upRef, "issue.md", upOut,
 			fmt.Sprintf("Edit issue %s: blocks transferred from %s to %s",
-				upUUID.String()[:8], mergeUUIDStr[:8], uuidStr[:8]))
+				issue.ShortID(upUUID), issue.Short(mergeUUIDStr), issue.Short(uuidStr)))
 	}
 
 	iss.Updated = now
@@ -1278,7 +1283,7 @@ func runIssueEditMerge(cmd *cobra.Command, app *App, refInput string) error {
 	if err != nil {
 		return fmt.Errorf("marshal issue: %w", err)
 	}
-	if err := app.Store.WriteEntity(refPath, "issue.md", out, fmt.Sprintf("Merge issue %s into %s", mergeUUIDStr[:8], uuidStr[:8])); err != nil {
+	if err := app.Store.WriteEntity(refPath, "issue.md", out, fmt.Sprintf("Merge issue %s into %s", issue.Short(mergeUUIDStr), issue.Short(uuidStr))); err != nil {
 		return fmt.Errorf("write issue: %w", err)
 	}
 
@@ -1291,13 +1296,13 @@ func runIssueEditMerge(cmd *cobra.Command, app *App, refInput string) error {
 	if err != nil {
 		return fmt.Errorf("marshal merge issue: %w", err)
 	}
-	if err := app.Store.WriteEntity(mergeRef, "issue.md", mergeOut, fmt.Sprintf("Cancel issue %s: merged into %s", mergeUUIDStr[:8], uuidStr[:8])); err != nil {
+	if err := app.Store.WriteEntity(mergeRef, "issue.md", mergeOut, fmt.Sprintf("Cancel issue %s: merged into %s", issue.Short(mergeUUIDStr), issue.Short(uuidStr))); err != nil {
 		return fmt.Errorf("write merge issue: %w", err)
 	}
 
-	fmt.Fprintf(cmd.OutOrStdout(), "Merged %s into %s:\n", mergeUUIDStr[:8], uuidStr[:8])
-	fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s\n", uuidStr[:8], iss.Title)
-	fmt.Fprintf(cmd.OutOrStdout(), "\nDependencies from %s transferred to %s.\n", mergeUUIDStr[:8], uuidStr[:8])
+	fmt.Fprintf(cmd.OutOrStdout(), "Merged %s into %s:\n", issue.Short(mergeUUIDStr), issue.Short(uuidStr))
+	fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s\n", issue.Short(uuidStr), iss.Title)
+	fmt.Fprintf(cmd.OutOrStdout(), "\nDependencies from %s transferred to %s.\n", issue.Short(mergeUUIDStr), issue.Short(uuidStr))
 
 	return nil
 }
@@ -1378,19 +1383,19 @@ func runIssueEditPurge(cmd *cobra.Command, app *App, refInput string) error {
 
 	// Print dependency cleanup warning.
 	if dependentCount > 0 {
-		fmt.Fprintf(w, "Purging %s %q\n\nDependency cleanup:\n", uuidStr[:8], iss.Title)
+		fmt.Fprintf(w, "Purging %s %q\n\nDependency cleanup:\n", issue.Short(uuidStr), iss.Title)
 		for _, dep := range upstreams {
 			if dep.iss == nil {
-				fmt.Fprintf(w, "  %s  (unreadable) — will remove from blocks list\n", dep.id.String()[:8])
+				fmt.Fprintf(w, "  %s  (unreadable) — will remove from blocks list\n", issue.ShortID(dep.id))
 			} else {
-				fmt.Fprintf(w, "  %s  %s — will remove from blocks list\n", dep.id.String()[:8], dep.iss.Title)
+				fmt.Fprintf(w, "  %s  %s — will remove from blocks list\n", issue.ShortID(dep.id), dep.iss.Title)
 			}
 		}
 		for _, dep := range downstreams {
 			if dep.iss == nil {
-				fmt.Fprintf(w, "  %s  (unreadable) — will remove from blocked_by list\n", dep.id.String()[:8])
+				fmt.Fprintf(w, "  %s  (unreadable) — will remove from blocked_by list\n", issue.ShortID(dep.id))
 			} else {
-				fmt.Fprintf(w, "  %s  %s — will remove from blocked_by list\n", dep.id.String()[:8], dep.iss.Title)
+				fmt.Fprintf(w, "  %s  %s — will remove from blocked_by list\n", issue.ShortID(dep.id), dep.iss.Title)
 			}
 		}
 		fmt.Fprintln(w)
@@ -1409,8 +1414,8 @@ func runIssueEditPurge(cmd *cobra.Command, app *App, refInput string) error {
 			continue
 		}
 		if writeErr := app.Store.WriteEntity(dep.ref, "issue.md", upOut,
-			fmt.Sprintf("Edit issue %s: remove blocks %s (purged)", dep.id.String()[:8], uuidStr[:8])); writeErr != nil {
-			writeErrors = append(writeErrors, fmt.Sprintf("  %s: %v", dep.id.String()[:8], writeErr))
+			fmt.Sprintf("Edit issue %s: remove blocks %s (purged)", issue.ShortID(dep.id), issue.Short(uuidStr))); writeErr != nil {
+			writeErrors = append(writeErrors, fmt.Sprintf("  %s: %v", issue.ShortID(dep.id), writeErr))
 		}
 	}
 
@@ -1426,8 +1431,8 @@ func runIssueEditPurge(cmd *cobra.Command, app *App, refInput string) error {
 			continue
 		}
 		if writeErr := app.Store.WriteEntity(dep.ref, "issue.md", downOut,
-			fmt.Sprintf("Edit issue %s: remove blocked_by %s (purged)", dep.id.String()[:8], uuidStr[:8])); writeErr != nil {
-			writeErrors = append(writeErrors, fmt.Sprintf("  %s: %v", dep.id.String()[:8], writeErr))
+			fmt.Sprintf("Edit issue %s: remove blocked_by %s (purged)", issue.ShortID(dep.id), issue.Short(uuidStr))); writeErr != nil {
+			writeErrors = append(writeErrors, fmt.Sprintf("  %s: %v", issue.ShortID(dep.id), writeErr))
 		}
 	}
 
@@ -1460,7 +1465,7 @@ func runIssueEditPurge(cmd *cobra.Command, app *App, refInput string) error {
 		return fmt.Errorf("delete issue ref: %w", err)
 	}
 
-	fmt.Fprintf(cmd.OutOrStdout(), "Purged %s: %s (permanently deleted)\n", uuidStr[:8], iss.Title)
+	fmt.Fprintf(cmd.OutOrStdout(), "Purged %s: %s (permanently deleted)\n", issue.Short(uuidStr), iss.Title)
 
 	return nil
 }
@@ -1636,7 +1641,7 @@ func applyBatchOp(app *App, op batchOp) error {
 	if err != nil {
 		return fmt.Errorf("marshal issue: %w", err)
 	}
-	commitMsg := fmt.Sprintf("Batch edit issue %s", uuidStr[:8])
+	commitMsg := fmt.Sprintf("Batch edit issue %s", issue.Short(uuidStr))
 	if err := app.Store.WriteEntity(refPath, "issue.md", out, commitMsg); err != nil {
 		return fmt.Errorf("write issue: %w", err)
 	}

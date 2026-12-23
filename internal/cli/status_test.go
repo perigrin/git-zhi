@@ -16,7 +16,7 @@ func TestStatus_InProgress(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Worktree HEAD resolution")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	// Start the issue
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
@@ -90,7 +90,7 @@ func TestStatus_JSON(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "JSON status issue")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)
@@ -120,7 +120,7 @@ func TestStatus_SessionInfo(t *testing.T) {
 	app, run := setupEditTest(t)
 
 	uuidStr := createEditTestIssue(t, app, "Session info test")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)

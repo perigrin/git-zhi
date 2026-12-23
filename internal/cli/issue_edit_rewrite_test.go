@@ -90,7 +90,7 @@ func assertRecordedSHAUnreachable(t *testing.T, app *cli.App, uuidStr string) {
 func TestIssueEdit_DoneAfterHistoryRewrite(t *testing.T) {
 	app, run := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Work that outlived its SHA")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)
@@ -117,7 +117,7 @@ func TestIssueEdit_DoneAfterHistoryRewrite(t *testing.T) {
 func TestIssueEdit_DoneForceAfterHistoryRewrite(t *testing.T) {
 	app, run := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Work that outlived its SHA")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)
@@ -146,7 +146,7 @@ func TestIssueEdit_DoneForceAfterHistoryRewrite(t *testing.T) {
 func TestIssueEdit_PauseAfterHistoryRewrite(t *testing.T) {
 	app, run := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Work that outlived its SHA")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)
@@ -165,7 +165,7 @@ func TestIssueEdit_PauseAfterHistoryRewrite(t *testing.T) {
 func TestIssueEdit_RewriteRecordsZeroCommits(t *testing.T) {
 	app, run := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Work that outlived its SHA")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)
@@ -202,7 +202,7 @@ func TestIssueEdit_RewriteRecordsZeroCommits(t *testing.T) {
 func TestIssueEdit_DoneStillCountsNormally(t *testing.T) {
 	app, run := setupEditTest(t)
 	uuidStr := createEditTestIssue(t, app, "Ordinary work")
-	prefix := uuidStr[:8]
+	prefix := issue.Short(uuidStr)
 
 	if _, _, err := run("issue", "edit", "--state", "start", prefix); err != nil {
 		t.Fatalf("start failed: %v", err)

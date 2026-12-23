@@ -38,7 +38,7 @@ func isBare(ms *milestone.Milestone, issueCount int) bool {
 		ms.Resolution == "" &&
 		ms.Postmortem == "" &&
 		ms.Due == nil &&
-		ms.State != "completed"
+		!ms.Ended()
 }
 
 // isPrunable reports whether a milestone matches the full prune predicate:

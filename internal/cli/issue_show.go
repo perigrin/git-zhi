@@ -113,7 +113,7 @@ func runIssueShow(cmd *cobra.Command, args []string) error {
 func showHuman(cmd *cobra.Command, app *App, iss *issue.Issue) error {
 	w := cmd.OutOrStdout()
 
-	fmt.Fprintf(w, "%s  %s\n", iss.ID.String()[:8], iss.Title)
+	fmt.Fprintf(w, "%s  %s\n", issue.ShortID(iss.ID), iss.Title)
 	fmt.Fprintf(w, "State:     %s\n", iss.State)
 	if iss.Milestone != "" {
 		fmt.Fprintf(w, "Milestone: %s\n", iss.Milestone)
@@ -124,7 +124,7 @@ func showHuman(cmd *cobra.Command, app *App, iss *issue.Issue) error {
 		fmt.Fprintf(w, "Blocked by:\n")
 		for _, depID := range iss.BlockedBy {
 			title := resolveIssueTitle(app, depID)
-			fmt.Fprintf(w, "  %s  %s\n", depID.String()[:8], title)
+			fmt.Fprintf(w, "  %s  %s\n", issue.ShortID(depID), title)
 		}
 	}
 
@@ -132,7 +132,7 @@ func showHuman(cmd *cobra.Command, app *App, iss *issue.Issue) error {
 		fmt.Fprintf(w, "Blocks:\n")
 		for _, depID := range iss.Blocks {
 			title := resolveIssueTitle(app, depID)
-			fmt.Fprintf(w, "  %s  %s\n", depID.String()[:8], title)
+			fmt.Fprintf(w, "  %s  %s\n", issue.ShortID(depID), title)
 		}
 	}
 
@@ -146,7 +146,7 @@ func showHuman(cmd *cobra.Command, app *App, iss *issue.Issue) error {
 		fmt.Fprintf(w, "\nUpstream lineage (code you'll be modifying):\n")
 		for _, e := range linEntries {
 			fmt.Fprintf(w, "  %s  %-28s → %d lines in %s\n",
-				e.IssueID.String()[:8], e.Title, e.LineCount, e.File)
+				issue.ShortID(e.IssueID), e.Title, e.LineCount, e.File)
 		}
 	}
 
