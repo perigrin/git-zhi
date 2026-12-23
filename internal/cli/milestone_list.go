@@ -91,6 +91,9 @@ func listMilestonesHuman(cmd *cobra.Command, entries []*milestoneListEntry) erro
 		}
 		countPart := fmt.Sprintf("%d/%d done", e.DoneIssues, e.TotalIssues)
 		line := fmt.Sprintf("%-16s  %-14s  %s", e.Name, duePart, countPart)
+		if e.Ended() {
+			line += "    [" + e.State + "]"
+		}
 		if e.IsCurrent {
 			line += "    ← current"
 		}

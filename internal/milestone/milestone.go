@@ -27,11 +27,13 @@ type Milestone struct {
 	Description string     `yaml:"description,omitempty" json:"description,omitempty"`
 	Resolution  string     `yaml:"resolution,omitempty" json:"resolution,omitempty"`
 	Created     time.Time  `yaml:"created" json:"created"`
-	// State is the lifecycle state of the milestone. Valid values: "open", "completed".
+	// State is the lifecycle state of the milestone. Valid values: "open",
+	// "completed" (its criteria verified) and "stopped" (halted on purpose,
+	// with a postmortem saying why). The last two are terminal; see Ended.
 	// Defaults to "open" for backward compatibility with v0.1 milestones.
 	State string `yaml:"state,omitempty" json:"state,omitempty"`
-	// Completed is set to the timestamp when the milestone transitions to
-	// the "completed" state. Null for milestones that are still open.
+	// Completed is set to the timestamp when the milestone ends, as
+	// "completed" or "stopped". Null for milestones that are still open.
 	Completed *time.Time `yaml:"completed,omitempty" json:"completed,omitempty"`
 	// Postmortem is the retrospective attached after completion. Kept out of
 	// Body so a milestone's plan and its retrospective stay distinguishable.
@@ -123,4 +125,10 @@ func MarshalMilestone(ms *Milestone) ([]byte, error) {
 		buf.WriteString("\n")
 	}
 	return buf.Bytes(), nil
+}
+
+// Ended reports whether the milestone is in a terminal state: completed, or
+// stopped on purpose.
+func (ms *Milestone) Ended() bool {
+	return ms.State == "completed" || ms.State == "stopped"
 }

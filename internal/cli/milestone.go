@@ -80,7 +80,7 @@ func newMilestoneEditCommand() *cobra.Command {
 	cmd.Flags().String("tag", "", "create a named tag pointing to this milestone")
 	cmd.Flags().String("untag", "", "delete a named tag")
 	cmd.Flags().Bool("resolve", false, "execute the milestone's resolution command")
-	cmd.Flags().String("state", "", "transition milestone state (only 'complete' is supported)")
+	cmd.Flags().String("state", "", "transition milestone state: complete (runs the verify gate), stop (halted on purpose; needs a postmortem and every issue done or cancelled), or reopen")
 	cmd.Flags().Int("timeout", 0, "per-criterion timeout in seconds for the --state complete verify gate (0 = verify's default)")
 	cmd.Flags().Bool("force", false, "with --state complete, close a milestone whose issues extracted zero acceptance criteria (does not skip the issue or resolution gates, and does not override a genuine regression)")
 	cmd.Flags().String("body", "", "replace the body: inline text, '-' for stdin, or '' to open $EDITOR")

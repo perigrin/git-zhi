@@ -392,8 +392,8 @@ func runIssueEdit(cmd *cobra.Command, args []string) error {
 		msName, _ := cmd.Flags().GetString("milestone")
 		if msName != "" {
 			ms, msErr := milestone.LoadMilestone(app.Store, msName)
-			if msErr == nil && ms.State == "completed" {
-				return fmt.Errorf("cannot assign issue to completed milestone %q", msName)
+			if msErr == nil && ms.Ended() {
+				return fmt.Errorf("cannot assign issue to %s milestone %q", ms.State, msName)
 			}
 		}
 		iss.Milestone = msName

@@ -97,10 +97,12 @@ func runMilestoneEdit(cmd *cobra.Command, args []string) error {
 			}
 			force, _ := cmd.Flags().GetBool("force")
 			return runMilestoneComplete(app, ms, w, verifyTimeout, force)
+		case "stop":
+			return runMilestoneStop(app, ms, w)
 		case "reopen":
 			return runMilestoneReopen(app, ms, w)
 		default:
-			return fmt.Errorf("unsupported milestone state %q: use 'complete' or 'reopen'", stateVal)
+			return fmt.Errorf("unsupported milestone state %q: use 'complete', 'stop' or 'reopen'", stateVal)
 		}
 	}
 
@@ -452,7 +454,48 @@ func runMilestoneComplete(app *App, ms *milestone.Milestone, w io.Writer, verify
 	return nil
 }
 
-// runMilestoneReopen transitions a completed milestone back to open state.
+// runMilestoneStop ends a milestone halted on purpose, for example by a kill
+// criterion (#38). It does not run the verify gate, since criteria not being
+// met is the point. It requires a postmortem, which may be attached by the
+// same command, and requires every issue to be done or cancelled, so a stopped
+// milestone has no work left in flight.
+func runMilestoneStop(app *App, ms *milestone.Milestone, w io.Writer) error {
+	if ms.Ended() {
+		return fmt.Errorf("cannot stop milestone %s: it is already %s", ms.Name, ms.State)
+	}
+	if strings.TrimSpace(ms.Postmortem) == "" {
+		return fmt.Errorf("cannot stop milestone %s: attach a postmortem saying why (--postmortem)", ms.Name)
+	}
+	allIssues, err := issue.LoadAllIssues(app.Store)
+	if err != nil {
+		return fmt.Errorf("load issues: %w", err)
+	}
+	var open []string
+	for _, iss := range allIssues {
+		if iss.Milestone == ms.Name && iss.State != issue.StateDone && iss.State != issue.StateCancelled {
+			open = append(open, fmt.Sprintf("  %s  %s (%s)", issue.ShortID(iss.ID), iss.Title, iss.State))
+		}
+	}
+	if len(open) > 0 {
+		return fmt.Errorf("cannot stop milestone %s: %d issue(s) are not done or cancelled; cancel the unbuilt ones first:\n%s",
+			ms.Name, len(open), strings.Join(open, "\n"))
+	}
+
+	now := time.Now()
+	ms.State = "stopped"
+	ms.Completed = &now
+	data, err := milestone.MarshalMilestone(ms)
+	if err != nil {
+		return fmt.Errorf("marshal milestone: %w", err)
+	}
+	if err := app.Store.WriteEntity(milestone.RefPrefix+ms.Name, "milestone.yaml", data, "Stop milestone: "+ms.Name); err != nil {
+		return fmt.Errorf("write milestone: %w", err)
+	}
+	fmt.Fprintf(w, "%s: state → stopped\n", ms.Name)
+	return nil
+}
+
+// runMilestoneReopen transitions an ended milestone back to open state.
 // No quality gates are enforced on reopen. Issues in the milestone retain
 // their current state.
 func runMilestoneReopen(app *App, ms *milestone.Milestone, w io.Writer) error {
@@ -460,8 +503,8 @@ func runMilestoneReopen(app *App, ms *milestone.Milestone, w io.Writer) error {
 	if state == "" {
 		state = "open"
 	}
-	if state != "completed" {
-		return fmt.Errorf("cannot reopen: milestone is %s, expected completed", state)
+	if !ms.Ended() {
+		return fmt.Errorf("cannot reopen: milestone is %s, expected completed or stopped", state)
 	}
 
 	ms.State = "open"

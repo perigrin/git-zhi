@@ -306,6 +306,9 @@ func showMilestoneHuman(cmd *cobra.Command, ms *milestone.Milestone, issues []*i
 	w := cmd.OutOrStdout()
 
 	fmt.Fprintf(w, "Milestone: %s\n", ms.Name)
+	if ms.Ended() {
+		fmt.Fprintf(w, "State:     %s\n", ms.State)
+	}
 	if ms.Due != nil {
 		fmt.Fprintf(w, "Due:       %s\n", ms.Due.Format("Jan 02 2006"))
 	}
