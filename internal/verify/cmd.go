@@ -29,9 +29,12 @@ type JSONResultEntry struct {
 	Passed     bool   `json:"passed"`
 	NoTestsRan bool   `json:"no_tests_ran,omitempty"`
 	TimedOut   bool   `json:"timed_out,omitempty"`
-	ExitCode   int    `json:"exit_code"`
-	Stdout     string `json:"stdout"`
-	Stderr     string `json:"stderr"`
+	// Reused is true when an earlier criterion named the same command, so this
+	// entry carries that run's result.
+	Reused   bool   `json:"reused,omitempty"`
+	ExitCode int    `json:"exit_code"`
+	Stdout   string `json:"stdout"`
+	Stderr   string `json:"stderr"`
 }
 
 // JSONUnverifiableEntry is a single AC item that carried backtick text but
@@ -99,6 +102,7 @@ func NewVerifyCommand() *cobra.Command {
 	var dryRun bool
 	var format string
 	var timeout int
+	var noReuse bool
 
 	cmd := &cobra.Command{
 		Use:   "verify <milestone>",
@@ -107,6 +111,10 @@ func NewVerifyCommand() *cobra.Command {
 extracts backtick-delimited commands from their Acceptance Criteria sections,
 and executes each command in priority order (recently-changed paths first).
 Criteria in the milestone's own body are extracted and run alongside them.
+
+Each distinct command runs once. Criteria that name the same command share its
+result, each is still counted, and the output says which run they share.
+--no-reuse runs the command again for every criterion.
 
 --dry-run lists rather than executes, and reads every issue in the milestone
 regardless of state, including pending ones. That is deliberate: a review that
@@ -206,13 +214,25 @@ tests, criterion that timed out, or no acceptance criteria extracted at all.`,
 			unverifiableCount := 0
 			earlyStop := false
 
-			// runBodyGroup executes one subsection (positive or negative) of
-			// milestone-body commands. It closes over the shared counters
-			// and jsonResults above so a milestone-body criterion folds into
-			// the same tally an issue's would, including the zero-extraction
-			// check below: a milestone with no done issues but real body
-			// criteria must count as non-empty.
-			runBodyGroup := func(cmds []Command, label string) (stop bool) {
+			// ran holds the result of every command run so far, by its exact
+			// text, and the name of the criterion's owner that ran it.
+			type priorRun struct {
+				result Result
+				owner  string
+			}
+			ran := map[string]priorRun{}
+
+			// runGroup executes one subsection (positive or negative) of one
+			// owner's commands: an issue, or the milestone body, which has no
+			// issue ID. It closes over the shared counters and jsonResults
+			// above so a milestone-body criterion folds into the same tally an
+			// issue's would, including the zero-extraction check below: a
+			// milestone with no done issues but real body criteria must count
+			// as non-empty.
+			//
+			// owner names the source where another criterion reuses its run,
+			// dryRunLabel names it in a dry run.
+			runGroup := func(cmds []Command, label, owner, dryRunLabel, issueID, issueTitle string) (stop bool) {
 				if len(cmds) == 0 {
 					return false
 				}
@@ -222,27 +242,44 @@ tests, criterion that timed out, or no acceptance criteria extracted at all.`,
 				for _, c := range cmds {
 					totalCount++
 					if dryRun {
-						fmt.Fprintf(cmd.OutOrStdout(), "[dry-run] milestone body  %s  %s\n", c.Subsection, c.Text)
+						fmt.Fprintf(cmd.OutOrStdout(), "[dry-run] %s  %s  %s\n", dryRunLabel, c.Subsection, c.Text)
 						continue
 					}
 					if format != "json" {
+						// Name the criterion before running it, not after. A
+						// suite-length command otherwise emits four spaces and
+						// nothing else for minutes, which reads as a hang and
+						// does not say which criterion is responsible.
 						fmt.Fprintf(cmd.OutOrStdout(), "    %s ", c.Text)
 					}
-					repoRoot := repoRootFromApp(app)
-					result := Execute(c.Text, repoRoot, cmdTimeout)
+
+					prior, reused := ran[c.Text]
+					if !reused || noReuse {
+						reused = false
+						prior = priorRun{Execute(c.Text, repoRootFromApp(app), cmdTimeout), owner}
+						ran[c.Text] = prior
+					}
+					result := prior.result
 					passed, vacuous, timedOut := classify(result)
+
 					if format != "json" {
+						// The criterion text was printed before the run, so only
+						// the mark goes here.
+						mark := "✗  ← REGRESSION"
 						switch {
 						case passed:
-							fmt.Fprintln(cmd.OutOrStdout(), "✓")
+							mark = "✓"
 						case vacuous:
-							fmt.Fprintln(cmd.OutOrStdout(), "⚠  ← NO TESTS RAN")
+							mark = "⚠  ← NO TESTS RAN"
 						case timedOut:
-							fmt.Fprintln(cmd.OutOrStdout(), "⏱  ← TIMED OUT")
-						default:
-							fmt.Fprintln(cmd.OutOrStdout(), "✗  ← REGRESSION")
+							mark = "⏱  ← TIMED OUT"
 						}
+						if reused {
+							mark += fmt.Sprintf("  (same command as %s)", prior.owner)
+						}
+						fmt.Fprintln(cmd.OutOrStdout(), mark)
 					}
+
 					switch {
 					case passed:
 						passedCount++
@@ -253,17 +290,21 @@ tests, criterion that timed out, or no acceptance criteria extracted at all.`,
 					default:
 						failedCount++
 					}
+
 					jsonResults = append(jsonResults, JSONResultEntry{
-						IssueTitle: milestoneName,
+						IssueID:    issueID,
+						IssueTitle: issueTitle,
 						Subsection: c.Subsection,
 						Command:    c.Text,
 						Passed:     passed,
 						NoTestsRan: result.NoTestsRan,
 						TimedOut:   result.TimedOut,
+						Reused:     reused,
 						ExitCode:   result.ExitCode,
 						Stdout:     result.Stdout,
 						Stderr:     result.Stderr,
 					})
+
 					if failFast && !passed {
 						return true
 					}
@@ -295,12 +336,9 @@ tests, criterion that timed out, or no acceptance criteria extracted at all.`,
 					fmt.Fprintf(cmd.OutOrStdout(), "Milestone Acceptance Criteria:\n")
 				}
 
-				if runBodyGroup(bodyPositives, "Positive") {
-					earlyStop = true
-				}
-				if !earlyStop && runBodyGroup(bodyNegatives, "Negative") {
-					earlyStop = true
-				}
+				const body = "milestone body"
+				earlyStop = runGroup(bodyPositives, "Positive", body, body, "", milestoneName) ||
+					runGroup(bodyNegatives, "Negative", body, body, "", milestoneName)
 
 				if len(bodyDropped) > 0 && !dryRun && format != "json" {
 					fmt.Fprintf(cmd.OutOrStdout(), "  Unverifiable:\n")
@@ -342,156 +380,19 @@ tests, criterion that timed out, or no acceptance criteria extracted at all.`,
 					}
 				}
 
-				if !dryRun {
+				shortID := iss.ID.String()
+				if len(shortID) >= 8 {
+					shortID = shortID[:8]
+				}
+				if !dryRun && format != "json" {
 					// Print issue header in human format.
-					if format != "json" {
-						shortID := iss.ID.String()
-						if len(shortID) >= 8 {
-							shortID = shortID[:8]
-						}
-						fmt.Fprintf(cmd.OutOrStdout(), "%s  %s\n", shortID, iss.Title)
-					}
+					fmt.Fprintf(cmd.OutOrStdout(), "%s  %s\n", shortID, iss.Title)
 				}
 
-				// Execute positive commands.
-				if len(positives) > 0 && !dryRun && format != "json" {
-					fmt.Fprintf(cmd.OutOrStdout(), "  Positive:\n")
-				}
-				for _, c := range positives {
-					totalCount++
-					if dryRun {
-						fmt.Fprintf(cmd.OutOrStdout(), "[dry-run] %s  %s  %s\n", iss.Title, c.Subsection, c.Text)
-						continue
-					}
-
-					if format != "json" {
-						// Name the criterion before running it, not after. A
-						// suite-length command otherwise emits four spaces and
-						// nothing else for minutes, which reads as a hang and
-						// does not say which criterion is responsible.
-						fmt.Fprintf(cmd.OutOrStdout(), "    %s ", c.Text)
-					}
-
-					repoRoot := repoRootFromApp(app)
-					result := Execute(c.Text, repoRoot, cmdTimeout)
-					passed, vacuous, timedOut := classify(result)
-
-					if format != "json" {
-						// The criterion text was printed before the run, so only
-						// the mark goes here.
-						switch {
-						case passed:
-							fmt.Fprintln(cmd.OutOrStdout(), "✓")
-						case vacuous:
-							fmt.Fprintln(cmd.OutOrStdout(), "⚠  ← NO TESTS RAN")
-						case timedOut:
-							fmt.Fprintln(cmd.OutOrStdout(), "⏱  ← TIMED OUT")
-						default:
-							fmt.Fprintln(cmd.OutOrStdout(), "✗  ← REGRESSION")
-						}
-					}
-
-					switch {
-					case passed:
-						passedCount++
-					case vacuous:
-						vacuousCount++
-					case timedOut:
-						timedOutCount++
-					default:
-						failedCount++
-					}
-
-					jsonResults = append(jsonResults, JSONResultEntry{
-						IssueID:    iss.ID.String(),
-						IssueTitle: iss.Title,
-						Subsection: c.Subsection,
-						Command:    c.Text,
-						Passed:     passed,
-						NoTestsRan: result.NoTestsRan,
-						TimedOut:   result.TimedOut,
-						ExitCode:   result.ExitCode,
-						Stdout:     result.Stdout,
-						Stderr:     result.Stderr,
-					})
-
-					if failFast && !passed {
-						earlyStop = true
-						break
-					}
-				}
-				if earlyStop {
-					break
-				}
-
-				// Execute negative commands.
-				if len(negatives) > 0 && !dryRun && format != "json" {
-					fmt.Fprintf(cmd.OutOrStdout(), "  Negative:\n")
-				}
-				for _, c := range negatives {
-					totalCount++
-					if dryRun {
-						fmt.Fprintf(cmd.OutOrStdout(), "[dry-run] %s  %s  %s\n", iss.Title, c.Subsection, c.Text)
-						continue
-					}
-
-					if format != "json" {
-						// Name the criterion before running it, not after. A
-						// suite-length command otherwise emits four spaces and
-						// nothing else for minutes, which reads as a hang and
-						// does not say which criterion is responsible.
-						fmt.Fprintf(cmd.OutOrStdout(), "    %s ", c.Text)
-					}
-
-					repoRoot := repoRootFromApp(app)
-					result := Execute(c.Text, repoRoot, cmdTimeout)
-					passed, vacuous, timedOut := classify(result)
-
-					if format != "json" {
-						// The criterion text was printed before the run, so only
-						// the mark goes here.
-						switch {
-						case passed:
-							fmt.Fprintln(cmd.OutOrStdout(), "✓")
-						case vacuous:
-							fmt.Fprintln(cmd.OutOrStdout(), "⚠  ← NO TESTS RAN")
-						case timedOut:
-							fmt.Fprintln(cmd.OutOrStdout(), "⏱  ← TIMED OUT")
-						default:
-							fmt.Fprintln(cmd.OutOrStdout(), "✗  ← REGRESSION")
-						}
-					}
-
-					switch {
-					case passed:
-						passedCount++
-					case vacuous:
-						vacuousCount++
-					case timedOut:
-						timedOutCount++
-					default:
-						failedCount++
-					}
-
-					jsonResults = append(jsonResults, JSONResultEntry{
-						IssueID:    iss.ID.String(),
-						IssueTitle: iss.Title,
-						Subsection: c.Subsection,
-						Command:    c.Text,
-						Passed:     passed,
-						NoTestsRan: result.NoTestsRan,
-						TimedOut:   result.TimedOut,
-						ExitCode:   result.ExitCode,
-						Stdout:     result.Stdout,
-						Stderr:     result.Stderr,
-					})
-
-					if failFast && !passed {
-						earlyStop = true
-						break
-					}
-				}
-				if earlyStop {
+				// The title too: issues created together share a short ID.
+				owner := shortID + " " + iss.Title
+				if runGroup(positives, "Positive", owner, iss.Title, iss.ID.String(), iss.Title) ||
+					runGroup(negatives, "Negative", owner, iss.Title, iss.ID.String(), iss.Title) {
 					break
 				}
 
@@ -586,6 +487,7 @@ tests, criterion that timed out, or no acceptance criteria extracted at all.`,
 
 	cmd.Flags().BoolVar(&failFast, "fail-fast", false, "stop on first failing command")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "list commands without executing them, including from pending issues")
+	cmd.Flags().BoolVar(&noReuse, "no-reuse", false, "run a command again for every criterion that names it")
 	cmd.Flags().StringVar(&format, "format", "", "output format (json)")
 	cmd.Flags().IntVar(&timeout, "timeout", 300, "per-command timeout in seconds")
 
