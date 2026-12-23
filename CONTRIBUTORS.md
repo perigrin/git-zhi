@@ -82,6 +82,16 @@ its own ref whose commit history is an append-only event log. Current state
 is derived by reading the latest commit. Events never delete information —
 they only add facts (two-phase set pattern for dependencies).
 
+Writes are conditional. A `Store` remembers, per ref, the tip it first read
+(or last wrote), and `WriteEntity` updates the ref only if it still points
+there, through go-git's file-locked `CheckAndSetReference`. A write built on
+content another process has since changed fails with `storage.ErrConflict`
+and writes nothing, so two concurrent `--state start` calls cannot both
+succeed. One `Store` per command is the unit: a long-lived `Store` that
+re-reads a ref still holds its first read as the basis. A ref lookup that
+finds a loose ref file mid-rewrite retries rather than reporting the ref
+missing.
+
 ### Core Domain Concepts
 
 - **Chain**: The dependency DAG of issues. Default chain is `_`.

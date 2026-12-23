@@ -3,10 +3,12 @@
 package storage
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	git "github.com/go-git/go-git/v5"
@@ -14,13 +16,77 @@ import (
 	"github.com/go-git/go-git/v5/plumbing/filemode"
 	"github.com/go-git/go-git/v5/plumbing/object"
 	"github.com/go-git/go-git/v5/plumbing/storer"
+	gitstorage "github.com/go-git/go-git/v5/storage"
+	"github.com/go-git/go-git/v5/storage/filesystem"
 )
+
+// ErrConflict means another process changed an entity after this Store read it,
+// so a write built on what was read would have overwritten that change (#35).
+// Nothing was written; the caller re-reads and decides again.
+var ErrConflict = errors.New("changed by another process since it was read")
 
 // Store provides read/write access to chain entity refs in a git repository.
 type Store struct {
 	repo        *git.Repository
 	authorName  string
 	authorEmail string
+
+	// basis records, per ref, the tip this Store first read, or last wrote.
+	// WriteEntity updates a ref only if it still points there, so a decision
+	// made on what was read cannot overwrite a change made since (#35).
+	mu    sync.Mutex
+	basis map[plumbing.ReferenceName]plumbing.Hash
+}
+
+// noteBasis records h as refName's basis unless one is already held: the first
+// read is what a command's decision rests on, and re-reading must not refresh it.
+func (s *Store) noteBasis(refName plumbing.ReferenceName, h plumbing.Hash, overwrite bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.basis == nil {
+		s.basis = map[plumbing.ReferenceName]plumbing.Hash{}
+	}
+	if _, held := s.basis[refName]; overwrite || !held {
+		s.basis[refName] = h
+	}
+}
+
+func (s *Store) basisFor(refName plumbing.ReferenceName) (plumbing.Hash, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	h, ok := s.basis[refName]
+	return h, ok
+}
+
+// reference looks a ref up. A loose ref file is truncated and rewritten in
+// place while another process updates it, and a lookup in that window reports
+// the ref missing even though its file is on disk. So a "not found" for a ref
+// whose loose file exists is retried with backoff (about a second at most) until
+// the writer finishes; a ref with no file is reported missing at once.
+func (s *Store) reference(refName plumbing.ReferenceName) (*plumbing.Reference, error) {
+	ref, err := s.repo.Storer.Reference(refName)
+	for wait := time.Millisecond; errors.Is(err, plumbing.ErrReferenceNotFound) && wait <= 512*time.Millisecond && s.looseRefExists(refName); wait *= 2 {
+		time.Sleep(wait)
+		ref, err = s.repo.Storer.Reference(refName)
+	}
+	return ref, err
+}
+
+// looseRefExists reports whether refName has a loose ref file, which a ref
+// mid-rewrite has and a ref that does not exist does not.
+func (s *Store) looseRefExists(refName plumbing.ReferenceName) bool {
+	fsStorage, ok := s.repo.Storer.(*filesystem.Storage)
+	if !ok {
+		return false
+	}
+	_, err := fsStorage.Filesystem().Stat(refName.String())
+	return err == nil
+}
+
+func (s *Store) forgetBasis(refName plumbing.ReferenceName) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.basis, refName)
 }
 
 // NewStore creates a Store backed by the given git repository, reading author
@@ -96,9 +162,20 @@ func (s *Store) WriteEntity(refPath, filename string, content []byte, message st
 	}
 
 	refName := plumbing.ReferenceName(refPath)
-	existingRef, err := st.Reference(refName)
-	if err == nil {
-		commit.ParentHashes = []plumbing.Hash{existingRef.Hash()}
+	var old *plumbing.Reference
+	seen, haveBasis := s.basisFor(refName)
+	existingRef, err := s.reference(refName)
+	switch {
+	case err == nil:
+		tip := existingRef.Hash()
+		if haveBasis && seen != tip {
+			return fmt.Errorf("write %s: %w", refPath, ErrConflict)
+		}
+		commit.ParentHashes = []plumbing.Hash{tip}
+		old = plumbing.NewHashReference(refName, tip)
+	case haveBasis:
+		// It existed when this Store read it, so it was not ours to create.
+		return fmt.Errorf("write %s: %w", refPath, ErrConflict)
 	}
 
 	commitObj := &plumbing.MemoryObject{}
@@ -110,11 +187,17 @@ func (s *Store) WriteEntity(refPath, filename string, content []byte, message st
 		return fmt.Errorf("store commit: %w", err)
 	}
 
-	// Update the ref to point to the new commit.
+	// Update the ref only if it still points at the parent: CheckAndSetReference
+	// compares under a file lock, so a writer that got in first is not
+	// overwritten. A ref that did not exist is created unconditionally.
 	ref := plumbing.NewHashReference(refName, commitHash)
-	if err := st.SetReference(ref); err != nil {
+	if err := st.CheckAndSetReference(ref, old); err != nil {
+		if errors.Is(err, gitstorage.ErrReferenceHasChanged) {
+			return fmt.Errorf("write %s: %w", refPath, ErrConflict)
+		}
 		return fmt.Errorf("set reference %s: %w", refPath, err)
 	}
+	s.noteBasis(refName, commitHash, true)
 
 	return nil
 }
@@ -125,10 +208,11 @@ func (s *Store) ReadEntity(refPath, filename string) ([]byte, error) {
 	st := s.repo.Storer
 
 	refName := plumbing.ReferenceName(refPath)
-	ref, err := st.Reference(refName)
+	ref, err := s.reference(refName)
 	if err != nil {
 		return nil, fmt.Errorf("resolve ref %s: %w", refPath, err)
 	}
+	s.noteBasis(refName, ref.Hash(), false)
 
 	commitObj, err := st.EncodedObject(plumbing.CommitObject, ref.Hash())
 	if err != nil {
@@ -206,6 +290,7 @@ func (s *Store) ListRefs(prefix string) ([]string, error) {
 
 // DeleteRef removes a ref. Used for --untag.
 func (s *Store) DeleteRef(refPath string) error {
+	s.forgetBasis(plumbing.ReferenceName(refPath))
 	return s.repo.Storer.RemoveReference(plumbing.ReferenceName(refPath))
 }
 
@@ -214,7 +299,11 @@ func (s *Store) DeleteRef(refPath string) error {
 // the referenced objects must already exist in the object store.
 func (s *Store) SetRefToHash(refPath, sha string) error {
 	ref := plumbing.NewHashReference(plumbing.ReferenceName(refPath), plumbing.NewHash(sha))
-	return s.repo.Storer.SetReference(ref)
+	if err := s.repo.Storer.SetReference(ref); err != nil {
+		return err
+	}
+	s.noteBasis(ref.Name(), ref.Hash(), true)
+	return nil
 }
 
 // MigrateStrandedWorktreeRefs copies any worktree-local refs under refPrefix
@@ -267,7 +356,7 @@ func (s *Store) MigrateStrandedWorktreeRefs(worktreeGitDir, commonGitDir, refPre
 
 // RefExists reports whether the given ref path resolves to a valid reference.
 func (s *Store) RefExists(refPath string) bool {
-	_, err := s.repo.Storer.Reference(plumbing.ReferenceName(refPath))
+	_, err := s.reference(plumbing.ReferenceName(refPath))
 	return err == nil
 }
 
