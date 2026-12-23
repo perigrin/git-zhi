@@ -61,6 +61,26 @@ func TestVerifyCLI_IdenticalCommandRunsOnce(t *testing.T) {
 	}
 }
 
+// Issues created together share a short ID, so the title has to say which one.
+func TestVerifyCLI_ReuseNamesTheIssueByTitle(t *testing.T) {
+	app, run := setupVerifyTest(t)
+	writeMilestone(t, app.Store, &milestone.Milestone{Name: "v0.1", Created: time.Now(), State: "open"})
+	for _, title := range []string{"Alpha", "Beta"} {
+		iss := newDoneIssueWithAC(t, "v0.1", "## Acceptance Criteria\n\n- [ ] it works (`true`)\n")
+		iss.Title = title
+		writeIssue(t, app.Store, iss)
+	}
+
+	stdout, _, err := run("v0.1")
+	if err != nil {
+		t.Fatalf("verify failed: %v\n%s", err, stdout)
+	}
+	_, reused, found := strings.Cut(stdout, "(same command as ")
+	if !found || !(strings.Contains(reused, " Alpha)") || strings.Contains(reused, " Beta)")) {
+		t.Errorf("the reused run should be named by title, got:\n%s", stdout)
+	}
+}
+
 // A failure is reused too: running it again would only fail again, and each
 // criterion that names it is still a regression.
 func TestVerifyCLI_ReusedFailureFailsEveryCriterion(t *testing.T) {

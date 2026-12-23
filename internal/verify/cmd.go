@@ -389,8 +389,10 @@ tests, criterion that timed out, or no acceptance criteria extracted at all.`,
 					fmt.Fprintf(cmd.OutOrStdout(), "%s  %s\n", shortID, iss.Title)
 				}
 
-				if runGroup(positives, "Positive", shortID, iss.Title, iss.ID.String(), iss.Title) ||
-					runGroup(negatives, "Negative", shortID, iss.Title, iss.ID.String(), iss.Title) {
+				// The title too: issues created together share a short ID.
+				owner := shortID + " " + iss.Title
+				if runGroup(positives, "Positive", owner, iss.Title, iss.ID.String(), iss.Title) ||
+					runGroup(negatives, "Negative", owner, iss.Title, iss.ID.String(), iss.Title) {
 					break
 				}
 
